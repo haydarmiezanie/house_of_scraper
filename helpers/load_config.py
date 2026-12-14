@@ -1,4 +1,4 @@
-from helpers.logger import setup_logger
+from helpers.logger import setup_logger, log_exception
 
 logger = setup_logger(__name__)
 def load_config(filepath):
@@ -22,15 +22,16 @@ def load_config(filepath):
     _, ext = os.path.splitext(filepath.lower())
 
     # Check if the file has a supported extension
+    if ext not in ['.yaml', '.yml', '.json']:
+        raise log_exception(logger.error, RuntimeError(
+            "Unsupported file format. Only .json and .yaml/.yml are supported."
+        ))
+
     try:
-        # Check if the file exists
-        with open(filepath, 'r') as f:
-            # Load the file based on its extension
+        # Load the file based on its extension
+        with open(filepath, 'r', encoding='utf-8') as f:
             if ext in ['.yaml', '.yml']:
                 return yaml.safe_load(f)
-            elif ext == '.json':
-                return json.load(f)
-            else:
-                raise logger.error("Unsupported file format. Only .json and .yaml/.yml are supported.")
+            return json.load(f)
     except (yaml.YAMLError, json.JSONDecodeError, ValueError, FileNotFoundError) as e:
-        raise logger.error(f"Error loading config file: {e}") from e
+        raise log_exception(logger.error, RuntimeError(f"Error loading config file: {e}")) from e

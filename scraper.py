@@ -1,5 +1,5 @@
 from typing import Optional, List, Union, Dict, Any
-from helpers.logger import setup_logger
+from helpers.logger import setup_logger, log_exception
 from helpers.regex_helpers import get_first_level
 logger = setup_logger(__name__)
 def create_scraper(
@@ -181,7 +181,7 @@ def generate_request(
     # Validate request type
     request_type = request_type.upper()
     if request_type not in ('GET', 'POST'):
-        raise logger.warning("Request type must be 'GET' or 'POST'")
+        raise log_exception(logger.error, ValueError("Request type must be 'GET' or 'POST'"))
 
     # Pre-load transformation modules if specified
     transform_fn = None
@@ -193,7 +193,7 @@ def generate_request(
             module = importlib.import_module(f"transform_code.{result_transform}")
             transform_fn = module.transform
         except ImportError as e:
-            raise logger.error(f"Failed to load transform module: {e}") from e
+            raise log_exception(logger.error, ImportError(f"Failed to load transform module: {e}")) from e
 
     # Check if additional_cleanup is provided and import the module
     if additional_cleanup:
@@ -201,15 +201,24 @@ def generate_request(
             module = importlib.import_module(f"cleanup_code.{additional_cleanup}")
             cleanup_fn = module.cleanup
         except ImportError as e:
-            raise logger.error(f"Failed to load cleanup module: {e}") from e
+            raise log_exception(logger.error, ImportError(f"Failed to load cleanup module: {e}")) from e
 
     # If loop_scraper is enabled, ensure item_list is provided
     if manual_headers:
         headers = manual_headers
     if not loop_scraper:
-        return make_request(scraper, request_type, url, params, headers, data, payload, cookies, timeout, transform_fn)
+        return make_request(
+            scraper, request_type, url,
+            params=params,
+            headers=headers,
+            data=data,
+            payload=payload,
+            cookies=cookies,
+            timeout=timeout,
+            transform_fn=transform_fn,
+        )
     if not item_list:
-        raise logger.warning("item_list required when loop_scraper=True")
+        raise log_exception(logger.error, ValueError("item_list required when loop_scraper=True"))
     fmt_id = cleanup_fn or (lambda x: x)
 
     return [
@@ -224,9 +233,13 @@ def generate_request(
                     else {}
                 )
             ),
-            headers, data, payload, cookies,
-            timeout,
-            transform_fn
+            params=params,
+            headers=headers,
+            data=data,
+            payload=payload,
+            cookies=cookies,
+            timeout=timeout,
+            transform_fn=transform_fn,
         )
         for item, subitem in zip(item_list, subitem_list or [None]*len(item_list))
     ]
@@ -263,7 +276,7 @@ def save_result(
     import pandas as pd
 
     if output not in ['json', 'csv', 'parquet', 'db']:
-        raise logger.error(f"Unsupported output: {output}")
+        raise log_exception(logger.error, ValueError(f"Unsupported output: {output}"))
     # Determine output directory
     base_dir =  os.path.join(result_dir, output) if result_dir is not None else os.path.join(os.getcwd(), 'result', output)
 
@@ -283,16 +296,15 @@ def save_result(
             # Validate and normalize data
             if isinstance(data, list):
                 if not data:
-                    raise logger.error("Cannot write CSV: data list is empty")
+                    raise log_exception(logger.error, ValueError("Cannot write CSV: data list is empty"))
                 rows = data
             elif isinstance(data, dict):
                 rows = [data]
             else:
-                raise logger.error("Cannot write CSV: data must be a dict or list of dicts")
-            fieldnames = set()
-            for row in data:
-                fieldnames.update(row.keys())
-            with open(filepath, 'w', newline='') as csvfile:
+                raise log_exception(logger.error, ValueError("Cannot write CSV: data must be a dict or list of dicts"))
+            # Union of all keys, in first-seen order
+            fieldnames = list(dict.fromkeys(key for row in rows for key in row))
+            with open(filepath, 'w', newline='', encoding='utf-8') as csvfile:
                 writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
                 writer.writeheader()
                 writer.writerows(rows)
@@ -316,7 +328,7 @@ def save_result(
             # Verify and close
             conn.close()
     except (IOError, TypeError) as e:
-        raise logger.error(f"Failed to save data: {str(e)}") from e
+        raise log_exception(logger.error, IOError(f"Failed to save data: {e}")) from e
 
     logger.info(f"Successfully saved {sub_module} data to {os.path.abspath(filepath)}")
 
@@ -353,21 +365,21 @@ def main(args: Optional[List[str]] = None)-> Dict[str, Any]:
     try:
         main_module, sub_module = args.module.split('.', 1)
     except ValueError as e:
-        raise logger.error(
+        raise log_exception(logger.error, ValueError(
             "The '--module' argument must be in the format 'main.sub'"
-        ) from e
+        )) from e
 
     # Load configuration
     config = load_config(f"platform/{main_module}.yaml")
     module_config = config.get(main_module, {})
     sub_config = module_config.get(sub_module, {})
     if not sub_config or not module_config:
-        raise logger.error(f"The module does not exist. Please check the configuration: /platfomrm/{main_module}.json")
+        raise log_exception(logger.error, ValueError(f"The module does not exist. Please check the configuration: /platform/{main_module}.yaml"))
 
 
     cookies = load_optional(sub_config,'insert_cookies', f"cookies/{main_module}_cookies.json")
     if cookies is not None and "FIND THIS ITEM IN COOKIES" in cookies.values():
-        raise logger.error(f"Cookies are not configured correctly. Please check the configuration: /cookies/{main_module}_cookies.json")
+        raise log_exception(logger.error, ValueError(f"Cookies are not configured correctly. Please check the configuration: /cookies/{main_module}_cookies.json"))
 
     # Check if the module is enabled
     scraper = create_scraper(
@@ -381,12 +393,12 @@ def main(args: Optional[List[str]] = None)-> Dict[str, Any]:
     payload = load_optional(sub_config,'insert_payload', f"payload/{main_module}_payload.json") 
     params = load_optional(sub_config,'insert_params', f"params/{main_module}_{sub_module}_params.json")
     if params is not None and "FIND THIS ITEM IN PARAMS" in params.values():
-        raise logger.error(f"Params are not configured correctly. Please check the configuration: /params/{main_module}_{sub_module}_params.json")
+        raise log_exception(logger.error, ValueError(f"Params are not configured correctly. Please check the configuration: /params/{main_module}_{sub_module}_params.json"))
     headers = load_optional(sub_config,'insert_headers', f"headers/{main_module}_headers.json")
     if headers is not None and "FIND THIS ITEM IN HEADERS" in headers.values():
-        raise logger.error(f"Headers are not configured correctly. Please check the configuration: /headers/{main_module}_headers.json")
+        raise log_exception(logger.error, ValueError(f"Headers are not configured correctly. Please check the configuration: /headers/{main_module}_headers.json"))
     if data is not None and "FIND THIS ITEM IN DATA" in data.values():
-        raise logger.error(f"Data is not configured correctly. Please check the configuration: /data/{main_module}_data.json")
+        raise log_exception(logger.error, ValueError(f"Data is not configured correctly. Please check the configuration: /data/{main_module}_data.json"))
     manual_headers = sub_config.get('manual_headers', None)
     transform_value = sub_config.get('result_transform')
     transform = f"{main_module}_transform" if transform_value is True else transform_value

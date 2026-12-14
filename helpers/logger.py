@@ -37,6 +37,22 @@ class ColoredFormatter(logging.Formatter):
         record.msg = f"{Fore.WHITE}{record.msg}{Style.RESET_ALL}"
         return super().format(record)
 
+def log_exception(log_fn, exc):
+    """Log an exception's message and return the exception so it can be raised.
+
+    Usage: ``raise log_exception(logger.error, ValueError("message")) from e``
+
+    Args:
+        log_fn: A bound logger method such as ``logger.error`` or ``logger.critical``.
+        exc (BaseException): The exception to log and return.
+
+    Returns:
+        BaseException: The same exception instance.
+    """
+    log_fn(str(exc))
+    return exc
+
+
 def setup_logger(name=__name__):
     """Set up a colored logger.
 
