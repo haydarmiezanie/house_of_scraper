@@ -1,4 +1,4 @@
-from helpers.logger import setup_logger
+from helpers.logger import setup_logger, log_exception
 
 logger = setup_logger(__name__)
 
@@ -22,7 +22,7 @@ def make_request(scraper, request_type, url, params, headers, data, payload, coo
         The JSON response from the server, or the transformed response if transform_fn is provided.
 
     Raises:
-        ValueError: If the request fails.
+        RuntimeError: If the request fails.
     """
     # Validate request type
     try:
@@ -34,4 +34,4 @@ def make_request(scraper, request_type, url, params, headers, data, payload, coo
         response.raise_for_status()
         return transform_fn(response) if transform_fn else response.json()
     except Exception as e:
-        raise logger.critical(f"Request failed: {str(e)}") from e
+        raise log_exception(logger.critical, RuntimeError(f"Request failed: {e}")) from e
