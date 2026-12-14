@@ -12,6 +12,7 @@ blibli:
     loop_scraper: True
     main_list: 'category'
     cleanup_list: '["products"][{}]["formattedId"]'
+    insert_headers: True
   shop: 
     url: 'https://www.blibli.com/backend/search/merchant/{url_id}?excludeProductList=true&promoTab=false&pickupPointCode={additional_url}&multiCategory=true&merchantSearch=false&pickupPointLatLong=&defaultPickupPoint=true&showFacet=false'
     request_type: 'get'
@@ -20,6 +21,7 @@ blibli:
     main_list: 'category'
     cleanup_list: '["products"][{}]["merchantCode"]'
     subcleanup_list: '["products"][{}]["pickupPointCode"]'
+    insert_headers: True
   category:
     url: 'https://www.blibli.com/backend/search/products'
     request_type: 'get'
