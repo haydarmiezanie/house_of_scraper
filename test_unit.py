@@ -165,3 +165,40 @@ def test_csv_is_written_as_utf8(tmp_path):
 def test_csv_with_empty_list_raises_value_error(tmp_path):
     with pytest.raises(ValueError, match="empty"):
         scraper.save_result([], "m", "s", "csv", result_dir=str(tmp_path))
+
+
+# --- Facebook transform --------------------------------------------------------
+
+class _TextResponse:
+    def __init__(self, text):
+        self.text = text
+
+
+def test_facebook_transform_returns_one_dict_per_line():
+    from transform_code.facebook_transform import transform
+
+    result = transform(_TextResponse('{"data": {"a": 1}}\n{"label": "x", "data": {"b": 2}}'))
+
+    assert result == [{"data": {"a": 1}}, {"label": "x", "data": {"b": 2}}]
+
+
+def test_facebook_transform_raises_on_graphql_error_without_data():
+    from transform_code.facebook_transform import transform
+
+    body = '{"errors": [{"message": "Rate limit exceeded", "severity": "CRITICAL", "code": 1675004}], "extensions": {"is_final": true}}'
+    with pytest.raises(ValueError, match="Rate limit exceeded.*1675004"):
+        transform(_TextResponse(body))
+
+
+def test_facebook_transform_keeps_partial_data_with_errors():
+    from transform_code.facebook_transform import transform
+
+    body = '{"data": {"a": 1}, "errors": [{"message": "minor", "code": 1}]}'
+
+    assert transform(_TextResponse(body)) == [{"data": {"a": 1}, "errors": [{"message": "minor", "code": 1}]}]
+
+
+def test_facebook_transform_ignores_blank_lines():
+    from transform_code.facebook_transform import transform
+
+    assert transform(_TextResponse('{"data": {"a": 1}}\n\n')) == [{"data": {"a": 1}}]
