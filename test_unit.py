@@ -11,8 +11,10 @@ from helpers.load_config import load_config
 
 
 class _Response:
-    def __init__(self, payload):
+    def __init__(self, payload, status_code=200, headers=None):
         self._payload = payload
+        self.status_code = status_code
+        self.headers = headers or {}
 
     def raise_for_status(self):
         pass
@@ -202,3 +204,73 @@ def test_facebook_transform_ignores_blank_lines():
     from transform_code.facebook_transform import transform
 
     assert transform(_TextResponse('{"data": {"a": 1}}\n\n')) == [{"data": {"a": 1}}]
+
+
+# --- Cloudflare challenge retry ------------------------------------------------
+
+class _HTTPErrorResponse(_Response):
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"{self.status_code} Client Error")
+
+
+def _challenge():
+    return _HTTPErrorResponse(None, status_code=403, headers={"cf-mitigated": "challenge"})
+
+
+class _SequenceScraper:
+    """Returns the given responses in order, one per request."""
+
+    def __init__(self, *responses):
+        self._responses = list(responses)
+        self.calls = 0
+
+    def get(self, url, **kwargs):
+        self.calls += 1
+        return self._responses.pop(0)
+
+    post = get
+
+
+@pytest.fixture
+def sleeps(monkeypatch):
+    waited = []
+    monkeypatch.setattr("helpers.http_helpers.time.sleep", waited.append)
+    return waited
+
+
+def test_cloudflare_challenge_is_retried_until_success(sleeps):
+    fake = _SequenceScraper(_challenge(), _challenge(), _HTTPErrorResponse({"data": "ok"}))
+
+    result = scraper.generate_request(fake, "GET", "https://example.test")
+
+    assert result == {"data": "ok"}
+    assert fake.calls == 3
+    assert len(sleeps) == 2
+
+
+def test_cloudflare_challenge_gives_up_after_three_retries(sleeps):
+    fake = _SequenceScraper(*[_challenge() for _ in range(4)])
+
+    with pytest.raises(RuntimeError, match="403"):
+        scraper.generate_request(fake, "GET", "https://example.test")
+
+    assert fake.calls == 4
+    assert len(sleeps) == 3
+
+
+def test_post_requests_are_retried_on_challenge(sleeps):
+    fake = _SequenceScraper(_challenge(), _HTTPErrorResponse({"data": "ok"}))
+
+    assert scraper.generate_request(fake, "POST", "https://example.test") == {"data": "ok"}
+    assert fake.calls == 2
+
+
+def test_plain_403_is_not_retried(sleeps):
+    fake = _SequenceScraper(_HTTPErrorResponse(None, status_code=403))
+
+    with pytest.raises(RuntimeError, match="403"):
+        scraper.generate_request(fake, "GET", "https://example.test")
+
+    assert fake.calls == 1
+    assert sleeps == []
