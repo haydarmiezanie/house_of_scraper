@@ -1,6 +1,11 @@
 {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36",
+    "Accept": "*/*",
+    "Referer": "https://www.instagram.com/",
+    "Sec-Fetch-Site": "same-origin",
+    "Sec-Fetch-Mode": "cors",
+    "Sec-Fetch-Dest": "empty",
     "X-Requested-With": "XMLHttpRequest",
     "X-CSRFToken": "FIND THIS ITEM IN HEADERS",
-    "X-Ig-App-Id":"FIND THIS ITEM IN HEADERS"
+    "X-Ig-App-Id": "FIND THIS ITEM IN HEADERS"
 }
