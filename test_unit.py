@@ -274,3 +274,37 @@ def test_plain_403_is_not_retried(sleeps):
 
     assert fake.calls == 1
     assert sleeps == []
+
+
+# --- TikTok transform ----------------------------------------------------------
+
+class _JSONTextResponse:
+    """Behaves like requests: json() fails on an empty body."""
+
+    def __init__(self, text):
+        self.text = text
+
+    def json(self):
+        import json
+        return json.loads(self.text)
+
+
+def test_tiktok_transform_returns_item_list():
+    from transform_code.tiktok_transform import transform
+
+    assert transform(_JSONTextResponse('{"statusCode": 0, "itemList": [{"id": "1"}]}')) == [{"id": "1"}]
+
+
+@pytest.mark.parametrize("body", ['{"statusCode": 100001}', '{"status_code": 100001}'])
+def test_tiktok_transform_reports_status_code_when_item_list_is_missing(body):
+    from transform_code.tiktok_transform import transform
+
+    with pytest.raises(ValueError, match="100001"):
+        transform(_JSONTextResponse(body))
+
+
+def test_tiktok_transform_reports_empty_body():
+    from transform_code.tiktok_transform import transform
+
+    with pytest.raises(ValueError, match="empty response"):
+        transform(_JSONTextResponse(""))
