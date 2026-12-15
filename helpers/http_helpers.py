@@ -9,6 +9,10 @@ CHALLENGE_RETRIES = 3
 CHALLENGE_DELAY = 5  # seconds; the wait grows with each retry: 5, 10, 15
 
 
+class IncompletePageError(ValueError):
+    """Raised by a transform when the page arrived without its data and is worth requesting again."""
+
+
 def _is_cloudflare_challenge(response):
     """Returns True for a Cloudflare challenge response (403 with header cf-mitigated: challenge)."""
     return response.status_code == 403 and response.headers.get('cf-mitigated', '').lower() == 'challenge'
@@ -18,6 +22,7 @@ def make_request(scraper, request_type, url, params, headers, data, payload, coo
 
     This function handles both GET and POST requests and raises an exception if the request fails.  It also allows for custom transformation of the response.
     A Cloudflare challenge (403 with cf-mitigated: challenge) is retried up to CHALLENGE_RETRIES times with a growing delay.
+    So is a page whose transform raises IncompletePageError.
 
     Args:
         scraper: The scraper object to use for making the request.
@@ -44,12 +49,19 @@ def make_request(scraper, request_type, url, params, headers, data, payload, coo
                 response = scraper.get(url, params=params, headers=headers, cookies=cookies, timeout=timeout)
             else:
                 response = scraper.post(url, headers=headers, data=data, json=payload, cookies=cookies, timeout=timeout)
-            if not _is_cloudflare_challenge(response) or attempt == CHALLENGE_RETRIES:
-                break
+            last_attempt = attempt == CHALLENGE_RETRIES
+            if _is_cloudflare_challenge(response) and not last_attempt:
+                reason = "Cloudflare challenge (403)"
+            else:
+                response.raise_for_status()
+                try:
+                    return transform_fn(response) if transform_fn else response.json()
+                except IncompletePageError as e:
+                    if last_attempt:
+                        raise
+                    reason = str(e)
             wait = CHALLENGE_DELAY * (attempt + 1)
-            logger.warning(f"Cloudflare challenge (403), retrying in {wait}s ({attempt + 1}/{CHALLENGE_RETRIES}): {url}")
+            logger.warning(f"{reason}, retrying in {wait}s ({attempt + 1}/{CHALLENGE_RETRIES}): {url}")
             time.sleep(wait)
-        response.raise_for_status()
-        return transform_fn(response) if transform_fn else response.json()
     except Exception as e:
         raise log_exception(logger.critical, RuntimeError(f"Request failed: {e}")) from e
