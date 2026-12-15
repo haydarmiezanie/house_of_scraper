@@ -16,3 +16,8 @@ tiktok:
     request_type: 'get'
     insert_headers: True
     result_transform: True
+  explore:
+    url: 'https://www.tiktok.com/api/explore/item_list/?aid=1988&app_name=tiktok_web&device_platform=web_pc&device_id=7491867128036509192&categoryType=104&count=8&region=ID&language=en'
+    request_type: 'get'
+    insert_headers: True
+    result_transform: True
