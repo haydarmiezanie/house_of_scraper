@@ -1,1 +1,206 @@
-{"data": {"ShopPageGetHeaderLayout": {"widgets": [{"widgetID": 1, "name": "shop_basic_info", "type": "shop_basic_info", "component": [{"name": "shop_logo", "type": "image_only", "data": {"image": "https://images.tokopedia.net/img/cache/215-square/GAnVPX/2022/1/27/2e465609-e390-4669-9020-b02b44c00d7d.jpg", "imageLink": "", "isBottomSheet": false, "__typename": "ImageOnly"}, "__typename": "componentList"}, {"name": "shop_name", "type": "badge_text_value", "data": {"ctaText": "", "ctaLink": "", "ctaIcon": "https://images.tokopedia.net/img/chevron_down.png", "text": [{"icon": "https://images.tokopedia.net/img/goldmerchant/pm_activation/badge/Power%20Merchant%20Pro.png", "textLink": "https://www.tokopedia.com/smilling-baby/info", "textHtml": "Smilling Baby El Chikako", "isBottomSheet": false, "__typename": "TextComponent"}, {"icon": "", "textLink": "", "textHtml": "<span class=\"default\" data-testid=\"shopLocationHeader\">Jakarta Barat</span>", "isBottomSheet": false, "__typename": "TextComponent"}], "__typename": "BadgeTextValue"}, "__typename": "componentList"}], "__typename": "widgetsDetail"}, {"widgetID": 2, "name": "shop_performance", "type": "shop_performance", "component": [{"name": "shop_rating", "type": "badge_text_value", "data": {"ctaText": "", "ctaLink": "", "ctaIcon": "", "text": [{"icon": "https://images.tokopedia.net/img/autocomplete/rating.png", "textLink": "https://www.tokopedia.com/smilling-baby/review", "textHtml": "4.9", "isBottomSheet": false, "__typename": "TextComponent"}, {"icon": "", "textLink": "", "textHtml": "Rating & Ulasan", "isBottomSheet": false, "__typename": "TextComponent"}], "__typename": "BadgeTextValue"}, "__typename": "componentList"}, {"name": "shop_handling", "type": "badge_text_value", "data": {"ctaText": "", "ctaLink": "", "ctaIcon": "", "text": [{"icon": "", "textLink": "", "textHtml": "± 2 jam", "isBottomSheet": false, "__typename": "TextComponent"}, {"icon": "", "textLink": "", "textHtml": "Pesanan diproses", "isBottomSheet": false, "__typename": "TextComponent"}], "__typename": "BadgeTextValue"}, "__typename": "componentList"}, {"name": "shop_operational_hour", "type": "badge_text_value", "data": {"ctaText": "", "ctaLink": "", "ctaIcon": "", "text": [{"icon": "", "textLink": "", "textHtml": "Buka 24 jam", "isBottomSheet": true, "__typename": "TextComponent"}, {"icon": "", "textLink": "", "textHtml": "Jam operasi toko", "isBottomSheet": true, "__typename": "TextComponent"}], "__typename": "BadgeTextValue"}, "__typename": "componentList"}], "__typename": "widgetsDetail"}, {"widgetID": 3, "name": "action_button", "type": "action_button", "component": [{"name": "shop_notes", "type": "button", "data": {"icon": "https://images.tokopedia.net/img/shop-page/asset/clipboard.png", "buttonType": "", "link": "https://www.tokopedia.com/smilling-baby/note", "isBottomSheet": true, "label": "", "__typename": "ButtonComponent"}, "__typename": "componentList"}, {"name": "chat", "type": "button", "data": {"icon": "", "buttonType": "", "link": "", "isBottomSheet": false, "label": "Chat", "__typename": "ButtonComponent"}, "__typename": "componentList"}, {"name": "follow_member", "type": "button", "data": {"icon": "", "buttonType": "", "link": "", "isBottomSheet": false, "label": "", "__typename": "ButtonComponent"}, "__typename": "componentList"}], "__typename": "widgetsDetail"}], "__typename": "getHeaderLayoutResponse"}}}
+{
+    "data": {
+        "ShopPageGetHeaderLayout": {
+            "widgets": [
+                {
+                    "widgetID": 1,
+                    "name": "shop_basic_info",
+                    "type": "shop_basic_info",
+                    "component": [
+                        {
+                            "name": "shop_logo",
+                            "type": "image_only",
+                            "data": {
+                                "image": "https://p16-images-common-sign-sg.tokopedia-static.net/tos-maliva-i-o3syd03w52-us/a0499006116a47deb9f66d838557359d~tplv-o3syd03w52-resize-jpeg:215:215.jpeg?lk3s=7a10017b&x-expires=1797310058&x-signature=MeJrzPd1QbEkl83Y%2FHCtRKJBNzI%3D&x-signature-webp=baWMrEPSZF7BKOfYaPy0XT%2F4ZwU%3D",
+                                "imageLink": "",
+                                "isBottomSheet": false,
+                                "__typename": "ImageOnly"
+                            },
+                            "__typename": "componentList"
+                        },
+                        {
+                            "name": "shop_name",
+                            "type": "badge_text_value",
+                            "data": {
+                                "ctaText": "",
+                                "ctaLink": "",
+                                "ctaIcon": "https://p16-uploadpedia-sg.tokopedia-static.net/tos-alisg-i-zxty12jeln-sg/shoppage/icons/assets/chevron_down.png~tplv-zxty12jeln-image.image",
+                                "text": [
+                                    {
+                                        "icon": "",
+                                        "textLink": "https://www.tokopedia.com/smilling-baby/info",
+                                        "textHtml": "Smilling Baby El Chikako",
+                                        "isBottomSheet": false,
+                                        "__typename": "TextComponent"
+                                    },
+                                    {
+                                        "icon": "",
+                                        "textLink": "",
+                                        "textHtml": "<span class=\"default\" data-testid=\"shopLocationHeader\">Kota Administrasi Jakarta Barat</span>",
+                                        "isBottomSheet": false,
+                                        "__typename": "TextComponent"
+                                    }
+                                ],
+                                "__typename": "BadgeTextValue"
+                            },
+                            "__typename": "componentList"
+                        }
+                    ],
+                    "__typename": "widgetsDetail"
+                },
+                {
+                    "widgetID": 2,
+                    "name": "shop_performance",
+                    "type": "shop_performance",
+                    "component": [
+                        {
+                            "name": "shop_rating",
+                            "type": "badge_text_value",
+                            "data": {
+                                "ctaText": "",
+                                "ctaLink": "",
+                                "ctaIcon": "",
+                                "text": [
+                                    {
+                                        "icon": "https://p16-uploadpedia-sg.tokopedia-static.net/tos-alisg-i-zxty12jeln-sg/shoppage/icons/assets/rating.png~tplv-zxty12jeln-image.image",
+                                        "textLink": "https://www.tokopedia.com/smilling-baby/review",
+                                        "textHtml": "<span style='color:$highEmphasis'><b>4.9</b></span> <span style='color:$lowEmphasis'>(1.646)</span><span style='color:$lowEmphasis'> • </span><span style='color:$highEmphasis'><b>7298</b> terjual</span>",
+                                        "isBottomSheet": false,
+                                        "__typename": "TextComponent"
+                                    },
+                                    {
+                                        "icon": "",
+                                        "textLink": "",
+                                        "textHtml": "Rating & Ulasan",
+                                        "isBottomSheet": false,
+                                        "__typename": "TextComponent"
+                                    }
+                                ],
+                                "__typename": "BadgeTextValue"
+                            },
+                            "__typename": "componentList"
+                        },
+                        {
+                            "name": "bebas_ongkir",
+                            "type": "image_only",
+                            "data": {
+                                "image": "https://ecs7.tokopedia.net/img/autocomplete/bebas%20ongkir%20icon.png",
+                                "imageLink": "",
+                                "isBottomSheet": false,
+                                "__typename": "ImageOnly"
+                            },
+                            "__typename": "componentList"
+                        }
+                    ],
+                    "__typename": "widgetsDetail"
+                },
+                {
+                    "widgetID": 3,
+                    "name": "action_button",
+                    "type": "action_button",
+                    "component": [
+                        {
+                            "name": "shop_notes",
+                            "type": "button",
+                            "data": {
+                                "icon": "https://p16-uploadpedia-sg.tokopedia-static.net/tos-alisg-i-zxty12jeln-sg/shoppage/icons/assets/clipboard.png~tplv-zxty12jeln-image.image",
+                                "buttonType": "",
+                                "link": "https://www.tokopedia.com/smilling-baby/note",
+                                "isBottomSheet": true,
+                                "label": "",
+                                "__typename": "ButtonComponent"
+                            },
+                            "__typename": "componentList"
+                        },
+                        {
+                            "name": "chat",
+                            "type": "button",
+                            "data": {
+                                "icon": "",
+                                "buttonType": "",
+                                "link": "",
+                                "isBottomSheet": false,
+                                "label": "Chat",
+                                "__typename": "ButtonComponent"
+                            },
+                            "__typename": "componentList"
+                        },
+                        {
+                            "name": "follow_member",
+                            "type": "button",
+                            "data": {
+                                "icon": "",
+                                "buttonType": "",
+                                "link": "",
+                                "isBottomSheet": false,
+                                "label": "",
+                                "__typename": "ButtonComponent"
+                            },
+                            "__typename": "componentList"
+                        }
+                    ],
+                    "__typename": "widgetsDetail"
+                },
+                {
+                    "widgetID": 5,
+                    "name": "social_proof",
+                    "type": "social_proof",
+                    "component": [
+                        {
+                            "name": "social_proof",
+                            "type": "badge_text_value",
+                            "data": {
+                                "ctaText": "",
+                                "ctaLink": "",
+                                "ctaIcon": "",
+                                "text": [
+                                    {
+                                        "icon": "https://p16-uploadpedia-sg.tokopedia-static.net/tos-alisg-i-zxty12jeln-sg/shoppage/icons/socialproof/{{mode}}/user_success.png~tplv-zxty12jeln-image.image",
+                                        "textLink": "",
+                                        "textHtml": "<span style='color:$highEmphasis'>512</span> <span style='color:$lowEmphasis'> pelanggan</span>",
+                                        "isBottomSheet": false,
+                                        "__typename": "TextComponent"
+                                    },
+                                    {
+                                        "icon": "https://p16-uploadpedia-sg.tokopedia-static.net/tos-alisg-i-zxty12jeln-sg/shoppage/icons/socialproof/{{mode}}/general_call_center.png~tplv-zxty12jeln-image.image",
+                                        "textLink": "",
+                                        "textHtml": "<span style='color:$highEmphasis'>60+ menit</span> <span style='color:$lowEmphasis'> chat dibalas</span>",
+                                        "isBottomSheet": false,
+                                        "__typename": "TextComponent"
+                                    },
+                                    {
+                                        "icon": "https://p16-uploadpedia-sg.tokopedia-static.net/tos-alisg-i-zxty12jeln-sg/shoppage/icons/socialproof/{{mode}}/seller_shop_favorite.png~tplv-zxty12jeln-image.image",
+                                        "textLink": "",
+                                        "textHtml": "<span style='color:$highEmphasis'>5 tahun</span> <span style='color:$lowEmphasis'> berjualan</span>",
+                                        "isBottomSheet": false,
+                                        "__typename": "TextComponent"
+                                    }
+                                ],
+                                "__typename": "BadgeTextValue"
+                            },
+                            "__typename": "componentList"
+                        }
+                    ],
+                    "__typename": "widgetsDetail"
+                },
+                {
+                    "widgetID": 6,
+                    "name": "voucher",
+                    "type": "voucher",
+                    "component": [
+                        {
+                            "name": "voucher_list",
+                            "type": "flag",
+                            "data": {
+                                "__typename": "Flag"
+                            },
+                            "__typename": "componentList"
+                        }
+                    ],
+                    "__typename": "widgetsDetail"
+                }
+            ],
+            "__typename": "getHeaderLayoutResponse"
+        }
+    }
+}

@@ -308,3 +308,91 @@ def test_tiktok_transform_reports_empty_body():
 
     with pytest.raises(ValueError, match="empty response"):
         transform(_JSONTextResponse(""))
+
+
+# --- Tokopedia product page ----------------------------------------------------
+
+def _tokopedia_page(cache):
+    import json
+    return f"<html><script>window.__cache={json.dumps(cache)};\n</script><script>var a = 1;</script></html>"
+
+
+# Apollo cache as Tokopedia embeds it: flat entries that point to each other by id.
+_TOKOPEDIA_CACHE = {
+    "ROOT_QUERY": {'pdpMainInfo({"productKey":"lego"})': {"type": "id", "id": "$main"}},
+    "$main": {
+        "data": {"type": "id", "id": "$main.data"},
+        "components": [{"type": "id", "id": "$main.components.0"}],
+        "__typename": "pdpMainInfo",
+    },
+    "$main.data": {"basicInfo": {"type": "id", "id": "basic1"}},
+    "basic1": {"productID": "1", "shopName": "Toko", "__typename": "pdpBasicInfo"},
+    "$main.components.0": {
+        "name": "product_content",
+        "type": "product_content",
+        "data": [{"type": "id", "id": "$main.components.0.data.0"}],
+    },
+    "$main.components.0.data.0": {"price": 802000, "optionName": {"type": "json", "json": ["Biru"]}},
+}
+
+
+def test_tokopedia_transform_rebuilds_the_product():
+    from transform_code.tokopedia_transform import transform
+
+    assert transform(_TextResponse(_tokopedia_page(_TOKOPEDIA_CACHE))) == {
+        "basicInfo": {"productID": "1", "shopName": "Toko"},
+        "components": [{
+            "name": "product_content",
+            "type": "product_content",
+            "data": [{"price": 802000, "optionName": ["Biru"]}],
+        }],
+    }
+
+
+@pytest.mark.parametrize("page", [
+    "<html>Website tokopedia memerlukan javascript</html>",
+    _tokopedia_page({"ROOT_QUERY": {"isAuthenticatedV2": ""}}),
+    _tokopedia_page({}),
+])
+def test_tokopedia_transform_rejects_a_page_without_product_data(page):
+    from helpers.http_helpers import IncompletePageError
+    from transform_code.tokopedia_transform import transform
+
+    with pytest.raises(IncompletePageError, match="no product data"):
+        transform(_TextResponse(page))
+
+
+class _PageResponse(_HTTPErrorResponse):
+    def __init__(self, text, status_code=200):
+        super().__init__(None, status_code=status_code)
+        self.text = text
+
+
+def test_incomplete_page_is_retried_until_the_data_is_there(sleeps):
+    fake = _SequenceScraper(_PageResponse("<html></html>"), _PageResponse(_tokopedia_page(_TOKOPEDIA_CACHE)))
+
+    result = scraper.generate_request(fake, "GET", "https://example.test", result_transform="tokopedia_transform")
+
+    assert result["basicInfo"]["productID"] == "1"
+    assert fake.calls == 2
+    assert len(sleeps) == 1
+
+
+def test_incomplete_page_gives_up_after_three_retries(sleeps):
+    fake = _SequenceScraper(*[_PageResponse("<html></html>") for _ in range(4)])
+
+    with pytest.raises(RuntimeError, match="no product data"):
+        scraper.generate_request(fake, "GET", "https://example.test", result_transform="tokopedia_transform")
+
+    assert fake.calls == 4
+    assert len(sleeps) == 3
+
+
+def test_other_transform_errors_are_not_retried(sleeps):
+    fake = _SequenceScraper(_PageResponse(""))
+
+    with pytest.raises(RuntimeError, match="empty response"):
+        scraper.generate_request(fake, "GET", "https://example.test", result_transform="tiktok_transform")
+
+    assert fake.calls == 1
+    assert sleeps == []
