@@ -396,3 +396,73 @@ def test_other_transform_errors_are_not_retried(sleeps):
 
     assert fake.calls == 1
     assert sleeps == []
+
+
+# --- X search page ---------------------------------------------------------------
+
+_X_ENTRIES = [
+    {"entry_id": "tweet-1", "content": {"text": 'Halo "dunia" <b> \\ \n baris dua'}},
+    {"entry_id": "cursor-bottom-0", "content": {"value": "abc"}},
+]
+
+
+def _x_page(*instructions):
+    """Builds a page the way X does: JSON inside a JavaScript string, with < written as \\x3C."""
+    import json
+
+    def js_string(value):
+        return json.dumps(json.dumps(value, separators=(',', ':'))).replace("<", "\\x3C")
+
+    viewer = {"data": {"viewer": {"user_results": {"result": {"rest_id": "999"}}}}}
+    search = {"data": {"search_by_raw_query": {"search_timeline": {"timeline": {"instructions": list(instructions)}}}}}
+    return f"<html><script>$R[1]={{value:{js_string(viewer)}}};$R[2]={{value:{js_string(search)}}}</script></html>"
+
+
+class _XResponse(_PageResponse):
+    def __init__(self, text, url="https://x.com/search?q=indonesia"):
+        super().__init__(text)
+        self.url = url
+
+
+def test_x_transform_returns_the_search_entries():
+    from transform_code.x_transform import transform
+
+    page = _x_page({"__typename": "TimelineClearCache"}, {"__typename": "TimelineAddEntries", "entries": _X_ENTRIES})
+
+    assert transform(_XResponse(page)) == _X_ENTRIES
+
+
+def test_x_transform_returns_an_empty_list_when_nothing_matches():
+    from transform_code.x_transform import transform
+
+    assert transform(_XResponse(_x_page({"__typename": "TimelineClearCache"}))) == []
+
+
+def test_x_transform_says_when_the_login_is_rejected():
+    from helpers.http_helpers import IncompletePageError
+    from transform_code.x_transform import transform
+
+    response = _XResponse("<html></html>", url="https://x.com/i/jf/onboarding/web?mode=login")
+
+    with pytest.raises(ValueError, match="cookies/x_cookies.json") as error:
+        transform(response)
+    assert not isinstance(error.value, IncompletePageError)  # logging in again is the only fix, not a retry
+
+
+def test_x_transform_asks_for_a_retry_when_the_page_has_no_results_data():
+    from helpers.http_helpers import IncompletePageError
+    from transform_code.x_transform import transform
+
+    with pytest.raises(IncompletePageError, match="no search data"):
+        transform(_XResponse("<html></html>"))
+
+
+def test_x_modules_each_search_their_own_tab():
+    from urllib.parse import parse_qs, urlsplit
+
+    config = load_config("platform/x.yaml")["x"]
+    modules = ["top", "latest", "people", "media", "lists"]
+
+    tabs = [parse_qs(urlsplit(config[m]["url"]).query)["f"][0] for m in modules]
+    assert tabs == ["top", "live", "user", "media", "list"]
+    assert all(config[m]["insert_cookies"] and "insert_headers" not in config[m] for m in modules)
