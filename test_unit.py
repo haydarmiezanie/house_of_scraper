@@ -520,24 +520,31 @@ def test_tokopedia_asks_for_the_desktop_page():
 
 # --- Skill package -------------------------------------------------------------------
 
+SKILL_TOOLKIT = "house-of-scraper/toolkit/"
+
+
 @pytest.fixture(scope="module")
 def skill_package():
     from build_skill import package_files
     return package_files()
 
 
-def test_skill_package_holds_the_whole_toolkit(skill_package):
-    toolkit = "house-of-scraper/toolkit/"
-    platforms = {name for name in skill_package if name.startswith(toolkit + "platform/")}
+def test_skill_package_holds_only_sites_that_need_no_login(skill_package):
+    platforms = {name for name in skill_package if name.startswith(SKILL_TOOLKIT + "platform/")}
 
-    assert "house-of-scraper/SKILL.md" in skill_package
-    assert {toolkit + "scraper.py", toolkit + "helpers/http_helpers.py", toolkit + "LICENSE"} <= set(skill_package)
-    assert len(platforms) == 11
-    assert not [name for name in skill_package if "/result/" in name or "test_" in name]
+    assert platforms == {f"{SKILL_TOOLKIT}platform/{site}.yaml" for site in ("blibli", "glints")}
+    assert {"house-of-scraper/SKILL.md", SKILL_TOOLKIT + "scraper.py", SKILL_TOOLKIT + "LICENSE"} <= set(skill_package)
+
+
+def test_skill_package_has_no_cookies_or_challenge_handling(skill_package):
+    toolkit = {name: data.lower() for name, data in skill_package.items() if name.startswith(SKILL_TOOLKIT)}
+
+    for word in (b"cloudscraper", b"cookie", b"cf-mitigated", b"device_id", b"mozilla"):
+        assert not [name for name, data in toolkit.items() if word in data], word
 
 
 def test_skill_package_pins_every_dependency(skill_package):
-    lines = skill_package["house-of-scraper/toolkit/requirements.txt"].decode().splitlines()
+    lines = skill_package[SKILL_TOOLKIT + "requirements.txt"].decode().splitlines()
     packages = [line for line in lines if line and not line.startswith("#")]
 
     assert packages and all("==" in line for line in packages)
@@ -550,12 +557,105 @@ def test_skill_package_does_not_download_the_toolkit(skill_package):
     assert b"github.com" not in instructions
 
 
-def test_skill_package_holds_only_placeholder_cookies(skill_package):
-    import json
-    cookies = [json.loads(data) for name, data in skill_package.items() if "/cookies/" in name]
+# --- Skill toolkit: run as a user would, against a local site -------------------------
 
-    values = [value for cookie in cookies for value in cookie.values()]
-    assert values and all(value.isupper() and " " in value for value in values)
+@pytest.fixture
+def local_site():
+    """A small site that records each request and answers from a {path: (status, body)} dict."""
+    import json
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    pages, requests_seen = {}, []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            requests_seen.append((time.monotonic(), self.path, self.headers.get("User-Agent")))
+            status, body = pages.get(self.path, (404, {}))
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(json.dumps(body).encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}", pages, requests_seen
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def run_toolkit(tmp_path):
+    """Runs a module of the skill's toolkit from a copy that also holds an "example" site."""
+    import shutil
+    import subprocess
+    import sys
+
+    toolkit = tmp_path / "toolkit"
+    shutil.copytree("skills/house-of-scraper/toolkit", toolkit, ignore=shutil.ignore_patterns("result", "__pycache__"))
+
+    def run(module, config, *args):
+        (toolkit / "platform" / "example.yaml").write_text(config, encoding="utf-8")
+        result = subprocess.run([sys.executable, str(toolkit / "scraper.py"), "--module", module, *args],
+                                capture_output=True, text=True, encoding="utf-8", cwd=tmp_path)
+        return result, toolkit / "result" / "json"
+
+    return run
+
+
+LOOP_CONFIG = """
+example:
+  {delay}
+  category:
+    url: '{site}/list'
+    request_type: 'get'
+  detail:
+    url: '{site}/item/{{url_id}}'
+    request_type: 'get'
+    loop_scraper: True
+    main_list: 'category'
+    cleanup_list: '["products"][{{}}]["id"]'
+"""
+
+
+@pytest.mark.parametrize("delay", ["", "delay: 0"])
+def test_toolkit_pauses_between_requests_even_when_told_not_to(local_site, run_toolkit, delay):
+    import json
+    site, pages, seen = local_site
+    pages.update({"/list": (200, {"products": [{"id": 1}, {"id": 2}]}), "/item/1": (200, {"n": 1}), "/item/2": (200, {"n": 2})})
+    config = LOOP_CONFIG.format(site=site, delay=delay)
+
+    run_toolkit("example.category", config, "--output", "json")
+    result, folder = run_toolkit("example.detail", config, "--output", "json")
+
+    assert json.loads((folder / "example_detail.json").read_text(encoding="utf-8")) == [{"n": 1}, {"n": 2}], result.stderr
+    assert [path for _, path, _ in seen] == ["/list", "/item/1", "/item/2"]
+    assert seen[2][0] - seen[1][0] >= 3
+    assert all(agent.startswith("HouseOfScraper/") for _, _, agent in seen)
+
+
+@pytest.mark.parametrize("status", [403, 429])
+def test_toolkit_stops_at_the_first_refusal(local_site, run_toolkit, status):
+    site, pages, seen = local_site
+    pages["/list"] = (status, {})
+
+    result, folder = run_toolkit("example.category", LOOP_CONFIG.format(site=site, delay=""), "--output", "json")
+
+    assert result.returncode != 0
+    assert f"refused the request ({status})" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert len(seen) == 1
+    assert not folder.exists()
+
+
+def test_toolkit_names_the_modules_it_has(run_toolkit):
+    result, _ = run_toolkit("example.nothing", LOOP_CONFIG.format(site="", delay=""))
+
+    assert result.returncode != 0
+    assert "example.category, example.detail" in result.stderr
 
 
 # --- Shopee ------------------------------------------------------------------------

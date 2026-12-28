@@ -6,37 +6,25 @@ The top key must match the file name.
 
 ```yaml
 example:
-  library: cloudscraper        # or requests
-  library_settings:            # optional, cloudscraper only
-    browser:
-      browser: 'chrome'
-      platform: 'windows'
-      desktop: True
+  delay: 5                     # optional, seconds between requests; the minimum is 3
+  headers:                     # optional, sent with every request to this site
+    Accept-Language: 'id'
   product:
     url: 'https://www.example.com/item/1'
     request_type: 'get'        # or post
     result_transform: True     # optional
 ```
 
-Set the browser in `library_settings`. Without it `cloudscraper` picks a random one, and a mobile
-browser can get a different page on every run.
-
 Settings for a module, all optional except `url` and `request_type`:
 
 | Setting | Effect |
 |---|---|
-| `insert_cookies: True` | Sends `cookies/<site>_cookies.json` |
-| `insert_headers: True` | Sends `headers/<site>_headers.json` |
-| `insert_params: True` | Adds `params/<site>_<module>_params.json` to the URL of a GET request |
-| `insert_payload: True` | Sends `payload/<site>_payload.json` as JSON in a POST request |
-| `insert_data: True` | Sends `data/<site>_data.json` as form data in a POST request |
-| `manual_headers: {...}` | Replaces the headers file for this module |
-| `result_transform: True` | Passes the response to `transform_code/<site>_transform.py`; a name picks another file |
+| `insert_payload: True` | Sends `payload/<site>_payload.json` as JSON, for a POST request |
+| `result_transform: True` | Passes the response to `transform_code/<site>_transform.py` |
 | `loop_scraper: True` | Sends one request per item of an earlier result (see below) |
 
-Cookies, headers, payload and data are one file per site, shared by its modules. Put
-`FIND THIS ITEM IN COOKIES` (or `HEADERS`, `PARAMS`, `DATA`) as the exact value of anything the user
-must fill in. The scraper then stops with a clear message instead of sending it.
+The payload and the transform are one file per site, shared by the modules that use them. Leave the
+user agent as it is: it tells the site who is asking.
 
 ## 2. Add a transform when the response is not plain JSON
 
@@ -46,8 +34,6 @@ Without a transform the scraper returns `response.json()`. A transform is one fu
 import json
 import re
 
-from helpers.http_helpers import IncompletePageError
-
 PAGE_DATA = re.compile(r'<script id="page-data" type="application/json">(.*?)</script>', re.S)
 
 
@@ -55,17 +41,13 @@ def transform(response):
     """Returns the product held in the page."""
     match = PAGE_DATA.search(response.text)
     if not match:
-        raise IncompletePageError("Example page has no product data")
+        raise ValueError("Example page has no product data")
     return json.loads(match[1])["product"]
 ```
 
-- Raise `IncompletePageError` when the page came without its data but may have it next time. The
-  scraper asks again up to 3 times, after 5, 10 and 15 seconds.
-- Raise `ValueError` when asking again cannot help, such as a rejected login. Say what to fix.
+- Raise `ValueError` when the data is not there, and say what to do. The scraper shows the message and
+  stops; it does not ask again on its own.
 - Do not return `None` for a failure. It gets saved as if it were a result.
-
-`tokopedia_transform.py` (data in a JavaScript variable) and `x_transform.py` (JSON inside a
-JavaScript string) are good examples to copy.
 
 ## 3. Loop over an earlier result
 
@@ -78,15 +60,14 @@ JavaScript string) are good examples to copy.
     cleanup_list: '["products"][{}]["id"]'     # {} stands for every item in the list
 ```
 
-`subcleanup_list` works the same way and fills `{additional_url}`. With `additional_cleanup: True`,
-`cleanup_code/<site>_cleanup.py` can tidy each value through a `cleanup(value)` function.
-
-The loop has no pause between requests, so keep the list short or add one before a long run.
+Save the list first with `--output json`. The scraper then waits between the items: 3 seconds, or
+`delay` when that is longer. A failed item stops the run, so a refusal is not repeated. Start with
+two or three items.
 
 ## 4. Test it
 
-Call `transform` with a small, made-up page first: the normal case, a page without data, and a
-rejected login if there is one. Then run the module on two or three real items.
+Call `transform` with a small, made-up page first: the normal case, and a
+page without data. Then run the module on two or three real items.
 
 ```bash
 python scraper.py --module example.product --output json
