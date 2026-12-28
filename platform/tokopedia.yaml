@@ -1,5 +1,10 @@
 tokopedia:
   library: cloudscraper
+  library_settings:
+    browser:
+      browser: 'chrome'
+      platform: 'windows'
+      desktop: True
   product: 
     url: "https://www.tokopedia.com/inspoint/lego-41423-friends-tiger-hot-air-balloon-jungle-rescue"
     request_type: 'get'

@@ -466,3 +466,53 @@ def test_x_modules_each_search_their_own_tab():
     tabs = [parse_qs(urlsplit(config[m]["url"]).query)["f"][0] for m in modules]
     assert tabs == ["top", "live", "user", "media", "list"]
     assert all(config[m]["insert_cookies"] and "insert_headers" not in config[m] for m in modules)
+
+
+# --- Skill script: find_page_data --------------------------------------------------
+
+def _find_page_data():
+    import importlib.util
+    path = "skills/house-of-scraper/scripts/find_page_data.py"
+    spec = importlib.util.spec_from_file_location("find_page_data", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_PRODUCT = {"product": {"name": "Lego <b>", "offers": [{"price": 802000}]}}
+
+
+def _page_with(script, attributes=""):
+    return f"<html><body><script{attributes}>{script}</script></body></html>"
+
+
+def _embeddings():
+    import json
+    plain = json.dumps(_PRODUCT)
+    return [
+        _page_with(plain, ' type="application/ld+json"'),
+        _page_with(f"var a = {{}}; window.__cache={plain};\nrun(1);"),
+        _page_with(f"push({{value:{json.dumps(plain)}}})"),
+        _page_with(f"push({{value:{json.dumps(plain)}}})".replace("<", "\\x3C")),
+    ]
+
+
+@pytest.mark.parametrize("page", _embeddings(), ids=["json script", "assignment", "js string", "js string with \\x3C"])
+def test_find_page_data_finds_json_however_it_is_embedded(page):
+    assert [data for _, data in _find_page_data().find_json(page, min_chars=20)] == [_PRODUCT]
+
+
+def test_find_page_data_ignores_pages_without_json():
+    assert _find_page_data().find_json(_page_with("var a = function() { return 1; }"), min_chars=20) == []
+
+
+def test_find_page_data_lists_the_path_to_a_key():
+    assert list(_find_page_data().find_key(_PRODUCT, "PRICE")) == [('["product"]["offers"][0]["price"]', 802000)]
+
+
+def test_tokopedia_asks_for_the_desktop_page():
+    # A random mobile browser gets a page without product data, on every retry too.
+    browser = load_config("platform/tokopedia.yaml")["tokopedia"]["library_settings"]["browser"]
+
+    assert browser["desktop"] is True
+    assert browser["platform"] == "windows"
