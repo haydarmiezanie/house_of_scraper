@@ -466,3 +466,11 @@ def test_x_modules_each_search_their_own_tab():
     tabs = [parse_qs(urlsplit(config[m]["url"]).query)["f"][0] for m in modules]
     assert tabs == ["top", "live", "user", "media", "list"]
     assert all(config[m]["insert_cookies"] and "insert_headers" not in config[m] for m in modules)
+
+
+def test_tokopedia_asks_for_the_desktop_page():
+    # A random mobile browser gets a page without product data, on every retry too.
+    browser = load_config("platform/tokopedia.yaml")["tokopedia"]["library_settings"]["browser"]
+
+    assert browser["desktop"] is True
+    assert browser["platform"] == "windows"
