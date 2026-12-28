@@ -1,63 +1,68 @@
 ---
 name: house-of-scraper
-description: Collect data from websites with House of Scraper, a config-driven Python scraper, and add or repair scrapers for new sites. Use this skill whenever the user wants to scrape or extract data from a website, mentions House of Scraper, asks for product, shop, job, stock or post data from Tokopedia, Shopee, Blibli, Glints, IDX, TikTok, X, LinkedIn, Instagram, Facebook or Netflix, or says a scraper returns 403, 404, a timeout, empty results or missing fields, even if they do not say "scraper".
+description: Collect public data from websites with a small, config-driven Python scraper, find the JSON hidden inside a web page, and add or repair scrapers. Use this skill whenever the user wants to scrape or extract data from a website, mentions House of Scraper, asks for product, job or company data from Blibli or Glints, or says a scraper returns 403, 404, a timeout, empty results or missing fields, even if they do not say "scraper".
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.2.0"
 ---
 
 # House of Scraper
 
-House of Scraper is an open source (MIT) Python toolkit. Each site is a YAML file in `platform/`,
-so most work is configuration, and only the clean-up of a response needs code.
+A small Python scraper where each site is one YAML file in `platform/`, so most work is configuration
+and only the clean-up of a response needs code. The full source is in this skill's `toolkit/` folder.
+It sends plain HTTP requests with a pause between them. It has no login support, does not retry a
+refused request, and does not work around the checks a site makes on its visitors.
 
 ## Before you start
 
-Find the project: look for `scraper.py` next to a `platform/` folder. If it is not there, tell the
-user you would like to download it, and do so once they agree:
+1. If the user already has a copy of the toolkit (`scraper.py` next to a `platform/` folder), use it.
+   Otherwise copy `toolkit/` from this skill to `house_of_scraper/` in the user's project. If you
+   received the skill's files as text, write each file under `toolkit/` to the same path there. Work
+   in that copy, so that settings and results do not end up inside the skill.
+2. Check for Python 3.11 or newer.
+3. Tell the user that the toolkit needs `requests` and `PyYAML` from PyPI, listed with exact versions
+   in `requirements.txt`. Once they agree, install them in a virtual environment inside the folder:
 
 ```bash
-git clone https://github.com/haydarmiezanie/house_of_scraper.git
 cd house_of_scraper
-pip install -r requirements.txt pandas
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt          # macOS, Linux
+.venv\Scripts\python -m pip install -r requirements.txt      # Windows
 ```
 
-`pandas` is needed to save results but is not in `requirements.txt`. Run every command from the
-project folder, because the paths in the code are relative to it. On Windows, use `py` if `python` is
-not found.
+Run the commands below with that Python. `scripts/find_page_data.py` works on its own, without the
+toolkit or any package.
 
 ## Choose the task
 
 - **Get data from a site it already supports**: read [references/platforms.md](references/platforms.md)
-  for the modules, what each one needs and its known limits. Then follow "Run a module".
+  for the modules and their limits. Then follow "Run a module".
 - **Add a site**: follow "Find where the data is", then
   [references/configuration.md](references/configuration.md).
-- **Repair a module**: follow "Repair a module".
+- **Repair a module, or the user's own scraper**: follow "Repair a scraper".
 
 ## Run a module
 
-1. Set the target in `platform/<site>.yaml`. The URLs in the repo are examples.
-2. If the module needs cookies or headers, ask the user to fill in the file themselves (see
-   "Credentials").
-3. Run it:
+1. Set the target in `platform/<site>.yaml`. The addresses in the toolkit are examples.
+2. Run it:
 
 ```bash
-python scraper.py --module tokopedia.product --output json
+python scraper.py --module glints.companies --output json
 ```
 
-The result goes to `result/json/<site>_<module>.json`. Without `--output` the command prints and
-saves nothing. From Python, `scraper.main(["--module", "tokopedia.product"])` returns the data.
+The result goes to `result/json/<site>_<module>.json`. Without `--output` the command saves nothing.
+From Python, `scraper.main(["--module", "glints.companies"])` returns the data.
 
-4. Open the result and check that the fields the user asked for hold real values. A 200 response
+3. Open the result and check that the fields the user asked for hold real values. A 200 response
    with empty or missing fields is a common failure, so a run without errors is not proof.
 
 ## Find where the data is
 
-Try these in order. Earlier options break less often and need fewer secrets.
+Try these in order. Earlier options break less often.
 
 1. **An official API or export.** Check for one first.
-2. **JSON inside the page.** Many sites ship the data in the HTML, even when their API refuses
-   scripts. Save the page, then search it for a value you can see on screen:
+2. **JSON inside the page.** Many sites ship the data in the HTML. Save the page, then search it for
+   a value you can see on screen:
 
    ```bash
    python <skill folder>/scripts/find_page_data.py page.html
@@ -65,52 +70,41 @@ Try these in order. Earlier options break less often and need fewer secrets.
    ```
 
 3. **The JSON endpoint the page calls.** Find it in the browser's DevTools, Network tab. Start with
-   the bare URL and add parameters and headers back only when the response needs them. A short
-   request is easier to maintain, and copied headers often carry the user's personal IDs.
+   the bare URL and add parameters back only when the response needs them. A short request is easier
+   to maintain, and copied headers often carry the user's personal IDs.
 
-If the data only appears after a login or an anti-bot check, read "Where to stop".
+Read the site's `robots.txt` and terms before the first request, and check the path you want to
+request, not only the page. If either forbids it, tell the user and do not build the module.
 
-## Repair a module
+## Repair a scraper
 
-Find the cause before you change anything. Run the module, note the exact error, then:
+Find the cause before you change anything. Run it once, note the exact error, then:
 
 | What you see | Likely cause | What to do |
 |---|---|---|
-| `... not configured correctly` | A placeholder is still in the file | Ask the user to fill it in |
-| 401, or a redirect to a login page | The session expired | Ask the user to refresh the cookies |
-| 403 with header `cf-mitigated: challenge` | A Cloudflare check that often passes on its own | The scraper already retries 3 times; slow down |
-| Other 403 | Login needed, or the site refuses scripts | Compare with the page in a browser; see "Where to stop" |
-| 404 on an API that used to work | The endpoint or its query ID changed | Look for the data in the page itself |
+| 401, or a redirect to a login page | The data is not public | See "Where to stop" |
+| 403, or a CAPTCHA page | The site refuses scripts | See "Where to stop" |
+| 429 | Too many requests | Stop for today, then use a longer `delay` and fewer items |
+| 404 on an API that used to work | The endpoint or its query changed | Look for the data in the page itself |
 | 410, or 404 on a page | The item was removed | Try another item before touching the code |
-| Timeout, but the site opens in a browser | Too many requests, one header, or the endpoint itself | Wait and try once more, then remove headers one at a time |
-| 200 with an empty body or missing fields | The site is holding data back, or sent a mobile or incomplete page | Check the page HTML; set `library_settings` to a desktop browser; retry incomplete pages |
+| Timeout, but the site opens in a browser | Too many requests, or the site ignores scripts | Wait and try once more; if it stays silent, see "Where to stop" |
+| 200 with an empty body or missing fields | The page changed, or the field needs a login | Search the page HTML for the value |
 
-Test with two or three different items, since a single one may be deleted or unusual. After a fix,
-run one other module as well when you changed shared code in `helpers/` or `scraper.py`.
-
-## Credentials
-
-Session cookies give full access to an account, so treat them as passwords.
-
-- Ask the user to put values in `cookies/<site>_cookies.json` or `headers/<site>_headers.json`
-  themselves, not in the chat. The guides in `how to/` show where to find them.
-- Do not print these files. To check them, report only whether each value is still a placeholder.
-- They are tracked by git. Before a commit, stage files by name, never with `git add .`, and check
-  that the staged versions hold only placeholders such as `FIND THIS ITEM IN COOKIES`.
-- Results can hold other people's names, phone numbers and emails. Mask them before sharing.
-- Automated access can get an account restricted. Say so before the first run that uses a login.
+Test with two or three different items, since a single one may be deleted or unusual. After a change
+to `scraper.py`, run one other module as well.
 
 ## Where to stop
 
-Collect what the site shows to the user, at a gentle pace: small pages, and a pause of a few seconds
-between requests. Check the site's terms and `robots.txt`, and tell the user when they forbid it.
+Collect what the site shows to every visitor, at a gentle pace. The toolkit waits at least 3 seconds
+between requests; keep that pause and the lists short.
 
-When a site answers only with a token its own anti-bot script makes for each request, a CAPTCHA, or
-a fake browser fingerprint, stop and tell the user. Do not copy, generate or work around these. The
-site is refusing automated access, and such workarounds also break within days. Offer what remains:
-the official API, a partner or affiliate programme, or the fields that are available without it.
+When a site answers only after a login, a CAPTCHA, a browser check, or with a token that its own
+script makes for each request, stop and tell the user. Do not copy, generate or work around these:
+the site is refusing automated access, and such workarounds also break within days. Offer what
+remains: the official API, a partner programme, asking the site for permission, or the fields that
+are available without it.
 
-Do not help build profiles of private individuals or collect contact details in bulk.
+Do not collect data about private individuals, such as profiles, follower lists or contact details.
 
 ## Report back
 

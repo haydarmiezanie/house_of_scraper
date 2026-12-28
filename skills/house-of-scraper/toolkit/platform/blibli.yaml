@@ -1,0 +1,9 @@
+blibli:
+  # Blibli refuses requests without the address of the page they come from.
+  headers:
+    Referer: 'https://www.blibli.com/'
+  # The product ID is in the address of the product page: blibli.com/p/<name>/<product ID>
+  product:
+    url: 'https://www.blibli.com/backend/product-detail/products/ps--TEB-24219-03793/_summary'
+    request_type: 'get'
+    result_transform: True

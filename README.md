@@ -17,7 +17,7 @@ House of Scraper is a powerful Python-based toolkit designed to simplify web scr
 
 ### Prerequisites  
 - Python 3.8+  
-- Libraries: `requests`, `BeautifulSoup`, `pandas`, `cloudscraper`  
+- Libraries: `requests`, `pandas`, `cloudscraper`  
 
 ### Installation  
 1. Clone the repo:  

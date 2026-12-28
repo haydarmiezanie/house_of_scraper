@@ -1,40 +1,21 @@
-# Supported platforms
+# Included sites
 
 Checked in December 2026. Sites change often, so run a module before you rely on this table.
 
-| Module | Returns | Needs | Known limits |
+| Module | Returns | Set the target in | Known limits |
 |---|---|---|---|
-| `tokopedia.product` | Price, stock, sold count, rating, variants | Nothing | One product per URL; 410 means it was removed. Can time out or send empty pages after many requests in a few minutes; wait, then try again |
-| `tokopedia.shop` | Shop profile, performance, vouchers | Shop ID in the payload file | |
-| `shopee.shop` | Shop profile | Nothing | |
-| `shopee.product` | Name and basic details | Nothing | No price, sold count or rating: the site holds them back |
-| `blibli.category` | Products in a search or category | Cookies, headers and params files | |
-| `blibli.product`, `blibli.shop` | Details per item | A saved `blibli.category` result first | One request per item |
-| `glints.searchjob` | Job postings | Search terms in the payload file | |
-| `glints.companies` | Companies | Nothing | |
-| `idx.stocks`, `idx.broker`, `idx.index` | Trading summaries of the Indonesia Stock Exchange | Nothing | |
-| `tiktok.post` | Latest videos of one user | `secUid` in the URL | First page |
-| `tiktok.explore` | Videos from the Explore page | Nothing | A few videos per request |
-| `x.top`, `x.latest`, `x.people`, `x.media`, `x.lists` | Search results | Cookies `auth_token` and `ct0` | First page only |
-| `linkedin.*` | Search results; `job` gives details | Cookies and headers | Run `job_list` before `job` |
-| `instagram.media`, `.follower`, `.following` | Post details and account lists | Cookies and headers | |
-| `facebook.post` | Posts | Cookies and the data file | |
-| `netflix.movie` | Title details | Cookies | |
+| `glints.searchjob` | 30 job postings | `payload/glints_payload.json` (`limit`, `offset`, search terms) | |
+| `glints.companies` | About 30 companies | `url` (`limit`, `offset`) | |
+| `blibli.product` | Name, price, stock, seller | `url`: the product ID, which is in the address of the product page | One product per URL |
 
-## Change the target
+## What the requests say about themselves
 
-- Most modules: edit `url` in `platform/<site>.yaml`.
-- X: change `q=` in the URL. Write `#` as `%23` and a space as `%20`.
-- TikTok `post`: `secUid` selects the user. It is in the JSON inside the user's profile page.
-- Modules that use POST: edit `payload/<site>_payload.json` or `data/<site>_data.json`.
-- Blibli: edit `params/blibli_category_params.json`.
+The user agent is `HouseOfScraper/1.2`, so a site can recognise and block the tool. `blibli.yaml` adds
+one header, `Referer` with the address of Blibli's home page, because Blibli refuses requests without
+it.
 
-## Modules that depend on another
+## Left out on purpose
 
-`blibli.product`, `blibli.shop` and `linkedin.job` read the saved result of `main_list` and send one
-request per item in it. Run the list module with `--output json` first and keep the list short.
-
-```bash
-python scraper.py --module blibli.category --output json
-python scraper.py --module blibli.product --output json
-```
+Blibli's search and category data, because its `robots.txt` disallows `/backend/search/`. Social
+networks and any site that needs a login, because that data is personal or not public. Sites that
+answer only when a script presents itself as a browser, because that is a refusal.
