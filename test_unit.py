@@ -516,3 +516,64 @@ def test_tokopedia_asks_for_the_desktop_page():
 
     assert browser["desktop"] is True
     assert browser["platform"] == "windows"
+
+
+# --- Skill package -------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def skill_package():
+    from build_skill import package_files
+    return package_files()
+
+
+def test_skill_package_holds_the_whole_toolkit(skill_package):
+    toolkit = "house-of-scraper/toolkit/"
+    platforms = {name for name in skill_package if name.startswith(toolkit + "platform/")}
+
+    assert "house-of-scraper/SKILL.md" in skill_package
+    assert {toolkit + "scraper.py", toolkit + "helpers/http_helpers.py", toolkit + "LICENSE"} <= set(skill_package)
+    assert len(platforms) == 11
+    assert not [name for name in skill_package if "/result/" in name or "test_" in name]
+
+
+def test_skill_package_pins_every_dependency(skill_package):
+    lines = skill_package["house-of-scraper/toolkit/requirements.txt"].decode().splitlines()
+    packages = [line for line in lines if line and not line.startswith("#")]
+
+    assert packages and all("==" in line for line in packages)
+
+
+def test_skill_package_does_not_download_the_toolkit(skill_package):
+    instructions = b"".join(data for name, data in skill_package.items() if name.endswith(".md"))
+
+    assert b"git clone" not in instructions
+    assert b"github.com" not in instructions
+
+
+def test_skill_package_holds_only_placeholder_cookies(skill_package):
+    import json
+    cookies = [json.loads(data) for name, data in skill_package.items() if "/cookies/" in name]
+
+    values = [value for cookie in cookies for value in cookie.values()]
+    assert values and all(value.isupper() and " " in value for value in values)
+
+
+# --- Shopee ------------------------------------------------------------------------
+
+@pytest.mark.parametrize("tag", [
+    '<script type="text/mfe-initial-data" data-module="c2hvcA==">',
+    "<script data-module='x' type='text/mfe-initial-data'>",
+])
+def test_shopee_transform_reads_the_page_data(tag):
+    from transform_code.shopee_transform import transform
+
+    page = f'<script type="text/other">{{"no": 1}}</script>{tag} {{"name": "A &amp; B <b>"}} </script>'
+
+    assert transform(_TextResponse(page)) == {"name": "A &amp; B <b>"}
+
+
+def test_shopee_transform_reports_a_page_without_data():
+    from transform_code.shopee_transform import transform
+
+    with pytest.raises(ValueError, match="No script tag found"):
+        transform(_TextResponse("<html></html>"))

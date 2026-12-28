@@ -12,7 +12,7 @@ Checked in December 2026. Sites change often, so run a module before you rely on
 | `blibli.product`, `blibli.shop` | Details per item | A saved `blibli.category` result first | One request per item |
 | `glints.searchjob` | Job postings | Search terms in the payload file | |
 | `glints.companies` | Companies | Nothing | |
-| `idx.stocks`, `idx.broker`, `idx.index` | Trading summaries of the Indonesia Stock Exchange | Nothing | |
+| `idx.stocks`, `idx.broker`, `idx.index` | Trading summaries of the Indonesia Stock Exchange | Nothing | Cloudflare refuses some requests (403), even after the retries; wait a few minutes, then try again |
 | `tiktok.post` | Latest videos of one user | `secUid` in the URL | First page |
 | `tiktok.explore` | Videos from the Explore page | Nothing | A few videos per request |
 | `x.top`, `x.latest`, `x.people`, `x.media`, `x.lists` | Search results | Cookies `auth_token` and `ct0` | First page only |

@@ -85,10 +85,9 @@ The loop has no pause between requests, so keep the list short or add one before
 
 ## 4. Test it
 
-Add offline tests to `test_unit.py` with a small, made-up page: the normal case, a page without data,
-and a rejected login if there is one. Then run the module on two or three real items.
+Call `transform` with a small, made-up page first: the normal case, a page without data, and a
+rejected login if there is one. Then run the module on two or three real items.
 
 ```bash
-python -m pytest test_unit.py -q
 python scraper.py --module example.product --output json
 ```

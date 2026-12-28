@@ -1,0 +1,16 @@
+# Exact versions, tested together on Python 3.11.
+# Needed directly: requests, cloudscraper, PyYAML, colorama, pandas. The rest are theirs.
+certifi==2026.11.20
+charset-normalizer==3.5.3
+cloudscraper==1.2.71
+colorama==0.4.6
+idna==3.22
+numpy==2.4.6
+pandas==3.1.2
+pyparsing==3.3.4
+python-dateutil==4.0.0
+PyYAML==6.0.5
+requests==2.34.2
+requests-toolbelt==1.0.0
+tzdata==2026.6
+urllib3==2.8.1

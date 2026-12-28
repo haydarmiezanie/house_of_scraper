@@ -3,28 +3,38 @@ name: house-of-scraper
 description: Collect data from websites with House of Scraper, a config-driven Python scraper, and add or repair scrapers for new sites. Use this skill whenever the user wants to scrape or extract data from a website, mentions House of Scraper, asks for product, shop, job, stock or post data from Tokopedia, Shopee, Blibli, Glints, IDX, TikTok, X, LinkedIn, Instagram, Facebook or Netflix, or says a scraper returns 403, 404, a timeout, empty results or missing fields, even if they do not say "scraper".
 license: MIT
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # House of Scraper
 
 House of Scraper is an open source (MIT) Python toolkit. Each site is a YAML file in `platform/`,
-so most work is configuration, and only the clean-up of a response needs code.
+so most work is configuration, and only the clean-up of a response needs code. Its full source is in
+this skill's `toolkit/` folder. Nothing else has to be downloaded except the Python packages below.
 
 ## Before you start
 
-Find the project: look for `scraper.py` next to a `platform/` folder. If it is not there, tell the
-user you would like to download it, and do so once they agree:
+1. If the user already has the toolkit (`scraper.py` next to a `platform/` folder), use that copy.
+   Otherwise copy `toolkit/` from this skill to `house_of_scraper/` in the user's project. If you
+   received the skill's files as text, write each file under `toolkit/` to the same path there. Work
+   in that copy: the user's settings and cookies must not end up inside the skill.
+2. Check for Python 3.11 or newer.
+3. Tell the user that the toolkit needs a few packages from PyPI, listed with exact versions in
+   `requirements.txt`. Once they agree, install them in a virtual environment inside the folder, so
+   the rest of their system stays as it is:
 
 ```bash
-git clone https://github.com/haydarmiezanie/house_of_scraper.git
 cd house_of_scraper
-pip install -r requirements.txt pandas
+python -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt          # macOS, Linux
+.venv\Scripts\python -m pip install -r requirements.txt      # Windows
 ```
 
-`pandas` is needed to save results but is not in `requirements.txt`. Run every command from the
-project folder, because the paths in the code are relative to it. On Windows, use `py` if `python` is
-not found.
+Run every command below from this folder with that Python, because the paths in the code are relative
+to it. `cloudscraper`, one of the packages, sends requests with ordinary browser headers and handles
+Cloudflare's basic JavaScript check. The toolkit does not solve CAPTCHAs.
+
+`scripts/find_page_data.py` works on its own, without the toolkit or any package.
 
 ## Choose the task
 
@@ -36,7 +46,7 @@ not found.
 
 ## Run a module
 
-1. Set the target in `platform/<site>.yaml`. The URLs in the repo are examples.
+1. Set the target in `platform/<site>.yaml`. The URLs in the toolkit are examples.
 2. If the module needs cookies or headers, ask the user to fill in the file themselves (see
    "Credentials").
 3. Run it:
@@ -95,8 +105,8 @@ Session cookies give full access to an account, so treat them as passwords.
 - Ask the user to put values in `cookies/<site>_cookies.json` or `headers/<site>_headers.json`
   themselves, not in the chat. The guides in `how to/` show where to find them.
 - Do not print these files. To check them, report only whether each value is still a placeholder.
-- They are tracked by git. Before a commit, stage files by name, never with `git add .`, and check
-  that the staged versions hold only placeholders such as `FIND THIS ITEM IN COOKIES`.
+- If the folder is in a git repository, keep `cookies/` and `headers/` out of commits, or check that
+  the staged versions hold only placeholders such as `FIND THIS ITEM IN COOKIES`.
 - Results can hold other people's names, phone numbers and emails. Mask them before sharing.
 - Automated access can get an account restricted. Say so before the first run that uses a login.
 
