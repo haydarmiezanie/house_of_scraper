@@ -172,3 +172,6 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+
+# Scraped results can hold other people's data. The examples already in git stay tracked.
+result/
