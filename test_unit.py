@@ -677,3 +677,112 @@ def test_shopee_transform_reports_a_page_without_data():
 
     with pytest.raises(ValueError, match="No script tag found"):
         transform(_TextResponse("<html></html>"))
+
+
+# --- X comments ----------------------------------------------------------------------
+
+def _x_reply(comment_id, brand="BrandID", text="Enak &amp; murah", post_id="900"):
+    """A search entry as X sends it: a reply by "budi" to a post of the brand."""
+    return {"content": {"itemContent": {"tweet_results": {"rest_id": str(comment_id), "result": {
+        "rest_id": str(comment_id),
+        "core": {"user_results": {"result": {"core": {"screen_name": "budi"}}}},
+        "details": {"full_text": text, "created_at_ms": 1767225600000},
+        "reply_to_results": {"rest_id": post_id} if post_id else None,
+        "reply_to_user_results": {"result": {"core": {"screen_name": brand}}},
+    }}}}}
+
+
+def test_x_comment_row_has_the_requested_columns():
+    from x_comments import comment_row
+
+    assert comment_row(_x_reply(1000)) == {
+        "post_url": "https://x.com/BrandID/status/900",
+        "post_user": "BrandID",
+        "comment_user": "budi",
+        "comment_id": "1000",
+        "comment": "Enak & murah",
+        "comment_date": "2026-01-01 07:00:00",
+    }
+
+
+def _x_reply_to_a_deleted_account():
+    entry = _x_reply(1)
+    entry["content"]["itemContent"]["tweet_results"]["result"]["reply_to_user_results"] = {"rest_id": "5", "result": {}}
+    return entry
+
+
+@pytest.mark.parametrize("entry", [_x_reply(1, post_id=None), _x_reply(1, brand="Budi"), _x_reply_to_a_deleted_account(), {"content": {"cursor_type": "Top"}}, {}])
+def test_x_comment_row_skips_entries_that_are_not_replies(entry):
+    from x_comments import comment_row
+
+    assert comment_row(entry) is None
+
+
+def _collect(tmp_path, pages, total=100, brands=("BrandID",)):
+    """Runs collect against {handle: [page, ...]} and returns (rows in the CSV, searches made, pauses)."""
+    import csv
+    from x_comments import collect
+
+    searches, pauses = [], []
+
+    def search(handle, before):
+        searches.append((handle, before))
+        page = pages[handle].pop(0) if pages[handle] else []
+        if isinstance(page, Exception):
+            raise page
+        return page
+
+    path = tmp_path / "comments.csv"
+    try:
+        collect(brands, total, path, search=search, pause=lambda: pauses.append(1))
+    finally:
+        rows = list(csv.DictReader(path.open(encoding="utf-8-sig"))) if path.exists() else []
+        _collect.last = rows, searches, pauses
+    return _collect.last
+
+
+def test_x_collect_pages_back_and_shares_the_total_between_brands(tmp_path):
+    pages = {"A": [[_x_reply(30, "A"), _x_reply(20, "A")], [_x_reply(10, "A")]], "B": [[_x_reply(25, "B")]]}
+
+    rows, searches, pauses = _collect(tmp_path, pages, brands=("A", "B"))
+
+    assert [row["comment_id"] for row in rows] == ["30", "20", "25", "10"]
+    assert searches == [("A", None), ("B", None), ("A", 20), ("B", 25), ("A", 10)]
+    assert len(pauses) == len(searches) - 1
+
+
+def test_x_collect_stops_at_the_total(tmp_path):
+    rows, searches, _ = _collect(tmp_path, {"BrandID": [[_x_reply(3), _x_reply(2)], [_x_reply(1)]]}, total=2)
+
+    assert len(rows) == 2 and len(searches) == 1
+
+
+def test_x_collect_resumes_after_a_failure_without_duplicates(tmp_path):
+    with pytest.raises(RuntimeError):
+        _collect(tmp_path, {"BrandID": [[_x_reply(3), _x_reply(2)], RuntimeError("429")]})
+    assert len(_collect.last[0]) == 2
+
+    rows, searches, _ = _collect(tmp_path, {"BrandID": [[_x_reply(2), _x_reply(1)]]})
+
+    assert [row["comment_id"] for row in rows] == ["3", "2", "1"]
+    assert searches[0] == ("BrandID", 2)
+
+
+def test_x_transform_reads_search_data_embedded_as_an_object():
+    from transform_code.x_transform import transform
+
+    page = ('<script>push({"result":{"kind":0,"value":{"data":{"search_by_raw_query":{"search_timeline":{"timeline":'
+            '{"instructions":[{"__typename":"TimelineAddEntries","entries":[{"text":"a \\x3Cb> {c}"}]}]}}}}}}})</script>')
+    response = _TextResponse(page)
+    response.url = "https://x.com/search?q=a"
+
+    assert transform(response) == [{"text": "a <b> {c}"}]
+
+
+def test_x_collect_goes_on_after_a_page_without_usable_replies(tmp_path):
+    own_replies = [_x_reply(9, brand="Budi"), _x_reply(8, brand="Budi")]
+
+    rows, searches, _ = _collect(tmp_path, {"BrandID": [own_replies, [_x_reply(7)]]})
+
+    assert [row["comment_id"] for row in rows] == ["7"]
+    assert searches == [("BrandID", None), ("BrandID", 8), ("BrandID", 7)]
