@@ -786,3 +786,280 @@ def test_x_collect_goes_on_after_a_page_without_usable_replies(tmp_path):
 
     assert [row["comment_id"] for row in rows] == ["7"]
     assert searches == [("BrandID", None), ("BrandID", 8), ("BrandID", 7)]
+
+
+def test_x_comment_row_reads_a_reply_with_limited_visibility():
+    from x_comments import comment_row
+
+    entry = _x_reply(1000)
+    results = entry["content"]["itemContent"]["tweet_results"]
+    results["result"] = {"__typename": "TweetWithVisibilityResults", "tweet": results["result"]}
+
+    assert comment_row(entry)["comment_id"] == "1000"
+
+
+# --- X posts -------------------------------------------------------------------------
+
+_X_QUERY = '(richeese OR "richeese factory") (kecewa OR "gak enak") lang:id -filter:replies since:2025-01-01'
+
+
+def _x_post(post_id, text="Richeese gak enak &amp; bikin kecewa", user="budi", kind="tweet"):
+    return {"entry_id": f"{kind}-{post_id}", "content": {"itemContent": {"tweet_results": {"result": {
+        "rest_id": str(post_id),
+        "core": {"user_results": {"result": {"core": {"screen_name": user}}}},
+        "details": {"full_text": text, "created_at_ms": 1767225600000},
+    }}}}}
+
+
+def test_x_post_row_has_the_template_columns():
+    from x_posts import post_row
+
+    assert post_row(_x_post(7), "Richeese Factory", _X_QUERY) == {
+        "Brand": "Richeese Factory",
+        "Platform": "X",
+        "Tanggal": "2026-01-01",
+        "Judul": "",
+        "Teks postingan": "Richeese gak enak & bikin kecewa",
+        "Link": "https://x.com/budi/status/7",
+        "Akun penulis": "budi",
+        "Kata kunci": "richeese kecewa, gak enak",
+        "Kelompok": "Isu",
+    }
+
+
+@pytest.mark.parametrize("entry", [_x_reply(1), _x_post(1, user="KFCIndonesia"), _x_post(1, kind="promoted-tweet"), {},
+                                   _x_post(1, text="Kecewa, basi", user="richeese_fan")])
+def test_x_post_row_skips_replies_official_accounts_ads_and_posts_without_the_brand(entry):
+    from x_posts import post_row
+
+    assert post_row(entry, "KFC Indonesia", _X_QUERY) is None
+
+
+def _requirements(tmp_path):
+    from openpyxl import Workbook
+
+    book = Workbook()
+    book.active.title = "Kata kunci"
+    for row in (["Sumber", "Brand", "Pencarian", "Target mentah"], ["X", "Richeese Factory", _X_QUERY, 3],
+                ["X", "HokBen", "(hokben) (kecewa) since:2025-01-01", 1], ["X dan TikTok", "Total", "teks", "=SUM(D2:D3)"]):
+        book.active.append(row)
+    template = book.create_sheet("Templat postingan")
+    from x_posts import COLUMNS
+    template.append(COLUMNS)
+    template.append(["contoh"] * len(COLUMNS))
+    path = tmp_path / "kebutuhan.xlsx"
+    book.save(path)
+    return path
+
+
+def test_x_posts_reads_the_searches_and_lets_own_brands_go_back_to_2023(tmp_path):
+    from x_posts import read_searches
+
+    assert read_searches(_requirements(tmp_path)) == [
+        ("Richeese Factory", _X_QUERY.replace("since:2025-01-01", "since:2023-01-01").replace("lang:id", "lang:in"), 3),
+        ("HokBen", "(hokben) (kecewa) since:2025-01-01", 1),
+    ]
+
+
+def test_x_posts_collects_each_brand_up_to_its_target_and_resumes(tmp_path):
+    from x_posts import collect_posts, read_rows
+
+    a, b = "(richeese) (basi)", "(richeese) (kecewa)"
+    pages = {a: [[_x_post(30), _x_post(20)], RuntimeError("429")], b: [[_x_post(20), _x_post(5), _x_post(4)]]}
+    searches, path = [], tmp_path / "posts.csv"
+
+    def search(query, before):
+        searches.append((query, before))
+        page = pages[query].pop(0) if pages[query] else []
+        if isinstance(page, Exception):
+            raise page
+        return page
+
+    def run():
+        collect_posts([("A", a, 3), ("B", b, 1)], path, search=search, pause=lambda: None)
+
+    with pytest.raises(RuntimeError):
+        run()
+    pages[a] = [[_x_post(10)]]
+    run()
+
+    assert [(row["Brand"], row["Link"].rsplit("/", 1)[1]) for row in read_rows(path)] == [
+        ("A", "30"), ("A", "20"), ("A", "10"), ("B", "5")]
+    assert searches == [(a, None), (a, 20), (a, 20), (b, None)]
+
+
+def test_x_posts_fills_the_template_without_the_example_and_without_formulas(tmp_path):
+    from openpyxl import load_workbook
+    from x_posts import COLUMNS, fill_template
+
+    rows = [dict.fromkeys(COLUMNS, "a"), {**dict.fromkeys(COLUMNS, "b"), "Teks postingan": "=1+1\x0b"}]
+    fill_template(_requirements(tmp_path), rows, tmp_path / "hasil.xlsx")
+
+    book = load_workbook(tmp_path / "hasil.xlsx")
+    sheet = book["Templat postingan"]
+    assert book.sheetnames == ["Templat postingan"]
+    assert [[cell.value for cell in row] for row in sheet.iter_rows(max_col=1)] == [["Brand"], ["a"], ["b"]]
+    assert (sheet["E3"].value, sheet["E3"].data_type) == ("=1+1", "s")
+
+
+@pytest.mark.parametrize("status, headers", [(403, {"cf-mitigated": "challenge"}), (200, {})])
+def test_x_locked_account_stops_at_once(sleeps, status, headers):
+    locked = _XResponse("<html></html>", url="https://x.com/account/access")
+    locked.status_code, locked.headers = status, headers
+    fake = _SequenceScraper(locked)
+
+    with pytest.raises(RuntimeError, match="locked this account"):
+        scraper.generate_request(fake, "GET", "https://x.com/search?q=a", result_transform="x_transform")
+
+    assert fake.calls == 1 and not sleeps
+
+
+def _with_long_text(entry, text):
+    tweet = entry["content"]["itemContent"]["tweet_results"]["result"]
+    tweet["note_tweet"] = {"note_tweet_results": {"result": {"text": text}}}
+    return entry
+
+
+def test_x_rows_hold_the_full_text_of_long_posts():
+    from x_comments import comment_row
+    from x_posts import post_row
+
+    assert comment_row(_with_long_text(_x_reply(1), "panjang &amp; lengkap"))["comment"] == "panjang & lengkap"
+    post = _with_long_text(_x_post(1, text="Kecewa https://t.co/x"), "Kecewa sama richeese")
+    assert post_row(post, "Richeese Factory", _X_QUERY)["Teks postingan"] == "Kecewa sama richeese"
+
+
+def test_x_post_row_finds_the_brand_with_an_apostrophe_or_a_line_break():
+    from x_posts import post_row
+
+    query = '(mcdonalds OR "pizza hut") (kecewa)'
+    assert post_row(_x_post(1, text="McDonald\u2019s kecewa"), "M", query)["Kata kunci"] == "mcdonalds kecewa"
+    assert post_row(_x_post(1, text="Pizza\nHut kecewa"), "P", query)["Kata kunci"] == "pizza hut kecewa"
+
+
+def _collect_section(tmp_path, pages, total, group="Isu", known=()):
+    from x_posts import collect_section, read_rows
+
+    searches = []
+
+    def search(query, before):
+        searches.append((query, before))
+        page = pages[query].pop(0) if pages[query] else []
+        if isinstance(page, Exception):
+            raise page
+        return page
+
+    path = tmp_path / "section.csv"
+    try:
+        collect_section([("A", "(richeese) (mahal)"), ("B", "(richeese)")], total, path, group, known,
+                        search=search, pause=lambda: None)
+    finally:
+        _collect_section.last = [(r["Brand"], post_id_of(r), r["Kelompok"]) for r in read_rows(path)], searches
+    return _collect_section.last
+
+
+def post_id_of(row):
+    return row["Link"].rsplit("/", 1)[1]
+
+
+def test_x_section_shares_its_total_between_brands_and_skips_known_posts(tmp_path):
+    pages = {"(richeese) (mahal)": [[_x_post(9), _x_post(8)], [_x_post(7)]], "(richeese)": [[_x_post(9), _x_post(5)]]}
+
+    rows, searches = _collect_section(tmp_path, pages, 3, known={"https://x.com/budi/status/8"})
+
+    assert rows == [("A", "9", "Isu"), ("B", "5", "Isu"), ("A", "7", "Isu")]
+    assert searches == [("(richeese) (mahal)", None), ("(richeese)", None), ("(richeese) (mahal)", 8)]
+
+
+def test_x_section_resumes_after_a_failure(tmp_path):
+    first = {"(richeese) (mahal)": [[_x_post(9)]], "(richeese)": [RuntimeError("locked")]}
+    with pytest.raises(RuntimeError):
+        _collect_section(tmp_path, first, 3, "Acak")
+
+    rows, searches = _collect_section(tmp_path, {"(richeese) (mahal)": [], "(richeese)": [[_x_post(4)]]}, 3, "Acak")
+
+    assert rows == [("A", "9", "Acak"), ("B", "4", "Acak")]
+    assert searches[0] == ("(richeese) (mahal)", 9)
+
+
+def test_x_plan_keeps_random_posts_apart_and_avoids_ambiguous_words():
+    import yaml
+
+    with open("searches/tahap2.yaml", encoding="utf-8") as file:
+        plan = yaml.safe_load(file)
+
+    assert {name: (part["group"], part["total"]) for name, part in plan["x"].items()} == {
+        "keluhan_sendiri": ("Isu", 400), "keluhan_pesaing": ("Isu", 250), "acak": ("Acak", 300)}
+    queries = [query for part in plan["x"].values() for _, query in part["searches"]]
+    assert all("lang:in" in query and "since:" in query for query in queries)
+    assert not any(word in query for query in queries for word in ("ricis", "mcd", "basi", "bau", "refund"))
+
+
+# --- YouTube -------------------------------------------------------------------------
+
+def test_youtube_module_asks_for_an_api_key(tmp_path, monkeypatch):
+    import shutil
+
+    for folder in ("platform", "params", "headers"):
+        (tmp_path / folder).mkdir()
+    shutil.copy("platform/youtube.yaml", tmp_path / "platform")
+    shutil.copy("params/youtube_search_params.json", tmp_path / "params")
+    (tmp_path / "headers/youtube_headers.json").write_text('{"X-goog-api-key": "FIND THIS ITEM IN HEADERS"}')
+    monkeypatch.chdir(tmp_path)  # so that the test never uses a real key
+
+    with pytest.raises(ValueError, match="headers/youtube_headers.json"):
+        scraper.main(["--module", "youtube.search"])
+
+
+def test_youtube_transform_returns_the_items():
+    from transform_code.youtube_transform import transform
+
+    assert transform(_Response({"kind": "list", "items": [{"id": 1}]})) == [{"id": 1}]
+    assert transform(_Response({"kind": "list"})) == []
+
+
+def _video(video_id, title, description="", channel="Berita"):
+    return {"id": video_id, "snippet": {"title": title, "description": description, "channelTitle": channel,
+                                        "publishedAt": "2026-01-01T20:00:00Z"}}
+
+
+def test_youtube_row_has_the_template_columns():
+    from youtube_titles import video_row
+
+    assert video_row(_video("abc", "KFC Tutup Gerai", "Isi lengkap"), "KFC Indonesia", ["kfc"], ["rugi", "tutup"]) == {
+        "Brand": "KFC Indonesia", "Platform": "YouTube", "Tanggal": "2026-01-02", "Judul": "KFC Tutup Gerai",
+        "Teks postingan": "Isi lengkap", "Link": "https://www.youtube.com/watch?v=abc", "Akun penulis": "Berita",
+        "Kata kunci": "kfc tutup", "Kelompok": "Isu"}
+
+
+@pytest.mark.parametrize("video", [
+    _video("a", "Ayam goreng tutup"),                      # the title does not name the brand
+    _video("a", "KFC buka gerai baru", "#viral #tutup"),   # the issue word is only in the description
+    _video("a", "KFC tutup sementara", channel="KFC Indonesia"),
+])
+def test_youtube_row_skips_other_subjects_and_official_channels(video):
+    from youtube_titles import video_row
+
+    assert video_row(video, "KFC Indonesia", ["kfc"], ["rugi", "tutup"]) is None
+
+
+def test_youtube_collects_brands_evenly_without_repeating_a_video():
+    from youtube_titles import collect_videos
+
+    videos = {v["id"]: v for v in [_video("1", "KFC rugi, KFC tutup"), _video("2", "KFC rugi lagi"), _video("3", "KFC tutup"),
+                                   _video("4", "HokBen rugi")]}
+    found = {"kfc rugi": ["1", "2"], "kfc tutup": ["1", "3"], "hokben rugi": ["4"], "hokben tutup": []}
+    calls = []
+
+    def api(module, params):
+        calls.append(module)
+        if module == "search":
+            return [{"id": {"videoId": video_id}} for video_id in found[params["q"]]]
+        return [videos[video_id] for video_id in params["id"].split(",")]
+
+    brands = [["KFC Indonesia", "kfc", ["kfc"], "2025-01-01"], ["HokBen", "hokben", ["hokben"], "2025-01-01"]]
+    rows = collect_videos({"words": ["rugi", "tutup"], "total": 3, "brands": brands}, api)
+
+    assert [row["Link"][-1] for row in rows] == ["1", "4", "2"]
+    assert rows[0]["Kata kunci"] == "kfc rugi, tutup"
+    assert calls == ["search", "search", "videos", "search", "search", "videos"]

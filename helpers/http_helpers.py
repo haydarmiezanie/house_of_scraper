@@ -22,7 +22,7 @@ def make_request(scraper, request_type, url, params, headers, data, payload, coo
 
     This function handles both GET and POST requests and raises an exception if the request fails.  It also allows for custom transformation of the response.
     A Cloudflare challenge (403 with cf-mitigated: challenge) is retried up to CHALLENGE_RETRIES times with a growing delay.
-    So is a page whose transform raises IncompletePageError.
+    So is a page whose transform raises IncompletePageError. A redirect to X's page for locked accounts is never retried.
 
     Args:
         scraper: The scraper object to use for making the request.
@@ -49,6 +49,8 @@ def make_request(scraper, request_type, url, params, headers, data, payload, coo
                 response = scraper.get(url, params=params, headers=headers, cookies=cookies, timeout=timeout)
             else:
                 response = scraper.post(url, headers=headers, data=data, json=payload, cookies=cookies, timeout=timeout)
+            if '/account/access' in getattr(response, 'url', ''):
+                raise ValueError("X locked this account. Open x.com in a browser to see why, and do not retry")
             last_attempt = attempt == CHALLENGE_RETRIES
             if _is_cloudflare_challenge(response) and not last_attempt:
                 reason = "Cloudflare challenge (403)"
