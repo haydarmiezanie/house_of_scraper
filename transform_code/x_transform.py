@@ -3,14 +3,24 @@ import re
 
 from helpers.http_helpers import IncompletePageError
 
-# The search results sit in the page as JSON inside a JavaScript string.
+# The search results sit in the page as a JavaScript object, or as JSON inside a JavaScript string.
+SEARCH_OBJECT = re.compile(r'\{"data":\{"search_by_raw_query"')
 SEARCH_DATA = re.compile(r'"\{\\"data\\":\{\\"search_by_raw_query\\"(?:[^"\\]|\\.)*"')
 JS_ESCAPE = re.compile(r'\\(?:x([0-9A-Fa-f]{2})|.)')
 
 
-def _parse_js_string(literal):
-    """Parses the JSON held in a JavaScript string, whose \\x3C escapes are not valid JSON."""
-    return json.loads(json.loads(JS_ESCAPE.sub(lambda m: f'\\u00{m[1]}' if m[1] else m[0], literal)))
+def _to_json(script):
+    """Replaces the \\x3C escapes of JavaScript, which are not valid JSON."""
+    return JS_ESCAPE.sub(lambda m: f'\\u00{m[1]}' if m[1] else m[0], script)
+
+
+def _search_data(page):
+    """Returns the search data held in the page, or None."""
+    if match := SEARCH_OBJECT.search(page):
+        return json.JSONDecoder().raw_decode(_to_json(page[match.start():]))[0]
+    if match := SEARCH_DATA.search(page):
+        return json.loads(json.loads(_to_json(match[0])))
+    return None
 
 
 def transform(response):
@@ -28,8 +38,8 @@ def transform(response):
     """
     if '/onboarding/' in response.url or '/login' in response.url:
         raise ValueError("X did not accept the login. Update auth_token and ct0 in cookies/x_cookies.json")
-    match = SEARCH_DATA.search(response.text)
-    if not match:
+    data = _search_data(response.text)
+    if data is None:
         raise IncompletePageError("X page has no search data")
-    timeline = _parse_js_string(match[0])['data']['search_by_raw_query']['search_timeline']['timeline']
+    timeline = data['data']['search_by_raw_query']['search_timeline']['timeline']
     return next((i['entries'] for i in timeline['instructions'] if 'entries' in i), [])
