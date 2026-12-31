@@ -44,7 +44,8 @@ Once you've made your changes:
 1.  Commit your changes with a clear message:
 
     ```bash
-    git add .
+    # Add files by name: "git add ." would also add the real cookies and keys on your computer
+    git add platform/your_site.yaml
     git commit -m "Add feature: your feature description"
     ```
     

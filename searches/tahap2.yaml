@@ -1,0 +1,41 @@
+# Searches for the second round of test data. "Isu" is found with complaint words, "Acak" with the brand name only.
+# Left out because most of their results are not about the brand: ricis, mcd, and kfc with basi, bau or refund.
+# "nabati" alone means plant-based in Indonesian, so it always goes with another word.
+x:
+  keluhan_sendiri:
+    group: Isu
+    total: 400
+    searches:
+      - [Richeese Factory, '(richeese) (antri OR mahal OR dingin OR amis OR asin OR pelayanan OR "pesanan salah" OR kecil) lang:in -filter:replies -filter:retweets since:2023-01-01']
+      - [Nabati Snack, '("wafer nabati" OR "nabati wafer" OR "richeese nabati" OR "nabati richeese") (melempem OR "ga enak" OR tengik) lang:in -filter:replies -filter:retweets since:2023-01-01']
+      - [Pinus Merah Abadi, '("pinus merah abadi") lang:in -filter:replies -filter:retweets since:2023-01-01']
+  keluhan_pesaing:
+    group: Isu
+    total: 250
+    searches:
+      - ["McDonald's Indonesia", '(mekdi) (antri OR mahal OR dingin OR pelayanan OR "pesanan salah") lang:in -filter:replies -filter:retweets since:2025-01-01']
+      - [KFC Indonesia, '(kfc) (antri OR mahal OR dingin OR pelayanan OR "pesanan salah") lang:in -filter:replies -filter:retweets since:2025-01-01']
+      - [HokBen, '(hokben) (antri OR mahal OR dingin OR pelayanan OR "pesanan salah") lang:in -filter:replies -filter:retweets since:2025-01-01']
+  acak:
+    group: Acak
+    total: 300
+    searches:
+      - [Richeese Factory, '(richeese) lang:in -filter:replies -filter:retweets since:2025-01-01']
+      - [Nabati Snack, '("wafer nabati" OR "nabati wafer" OR "richeese nabati" OR "nabati richeese") lang:in -filter:replies -filter:retweets since:2025-01-01']
+      - [Pinus Merah Abadi, '("pinus merah abadi") lang:in -filter:replies -filter:retweets since:2025-01-01']
+      - ["McDonald's Indonesia", '(mekdi) lang:in -filter:replies -filter:retweets since:2025-01-01']
+      - [KFC Indonesia, '(kfc) lang:in -filter:replies -filter:retweets since:2025-01-01']
+      - [HokBen, '(hokben) lang:in -filter:replies -filter:retweets since:2025-01-01']
+      - [Pizza Hut Indonesia, '("pizza hut") lang:in -filter:replies -filter:retweets since:2025-01-01']
+# Per brand: the search text, the names of which the title must hold one, and the first date.
+youtube:
+  total: 150
+  words: [rugi, tutup, viral, kecoa, boikot, kaget]
+  brands:
+    - [Richeese Factory, richeese factory, [richeese], '2023-01-01']
+    - [Nabati Snack, wafer nabati, [wafer nabati, nabati wafer, richeese nabati, nabati richeese, pt nabati], '2023-01-01']
+    - [Pinus Merah Abadi, pinus merah abadi, [pinus merah abadi], '2023-01-01']
+    - ["McDonald's Indonesia", mcdonalds indonesia, [mcdonalds, mekdi], '2025-01-01']
+    - [KFC Indonesia, kfc indonesia, [kfc], '2025-01-01']
+    - [HokBen, hokben, [hokben], '2025-01-01']
+    - [Pizza Hut Indonesia, pizza hut indonesia, [pizza hut], '2025-01-01']

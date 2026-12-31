@@ -17,12 +17,24 @@ from urllib.parse import quote
 COLUMNS = ['post_url', 'post_user', 'comment_user', 'comment_id', 'comment', 'comment_date']
 OUTPUT = Path('result/csv/x_comments.csv')
 JAKARTA = timezone(timedelta(hours=7))
-PAUSE = (8, 14)  # seconds between two pages
+PAUSE = (20, 35)  # seconds between two pages
+
+
+def tweet_in(entry):
+    """Returns the post held in a search entry, or an empty dict. X wraps posts with limited visibility."""
+    result = entry.get('content', {}).get('itemContent', {}).get('tweet_results', {}).get('result', {})
+    return result.get('tweet', result)
+
+
+def text_of(tweet):
+    """Returns the full text of a post. X cuts `full_text` at 280 characters and keeps the rest in a note."""
+    note = (tweet.get('note_tweet') or {}).get('note_tweet_results', {}).get('result', {})
+    return html.unescape(note.get('text') or tweet['details']['full_text'])
 
 
 def reply_in(entry):
     """Returns the reply held in a search entry, or None for ads, cursors and posts that are not replies."""
-    tweet = entry.get('content', {}).get('itemContent', {}).get('tweet_results', {}).get('result', {})
+    tweet = tweet_in(entry)
     return tweet if (tweet.get('reply_to_results') or {}).get('rest_id') else None
 
 
@@ -42,13 +54,13 @@ def comment_row(entry):
         'post_user': post_user,
         'comment_user': comment_user,
         'comment_id': tweet['rest_id'],
-        'comment': html.unescape(tweet['details']['full_text']),
+        'comment': text_of(tweet),
         'comment_date': written.strftime('%Y-%m-%d %H:%M:%S'),
     }
 
 
-def search_x(handle, before):
-    """Returns one page of the newest replies to an account, older than the reply with id `before`."""
+def search_x(query, before):
+    """Returns one page of the newest posts that match a query, older than the post with id `before`."""
     import scraper
     from helpers.load_config import load_config
 
@@ -56,10 +68,18 @@ def search_x(handle, before):
     cookies = load_config('cookies/x_cookies.json')
     if 'FIND THIS ITEM IN COOKIES' in cookies.values():
         raise SystemExit('Fill in auth_token and ct0 in cookies/x_cookies.json first.')
-    query = f'to:{handle} -from:{handle} filter:replies' + (f' max_id:{before - 1}' if before else '')
+    query += f' max_id:{before - 1}' if before else ''
     session = scraper.create_scraper(config['library'], config.get('library_settings'), cookies)
     return scraper.generate_request(session, 'GET', f'https://x.com/search?q={quote(query)}&src=typed_query&f=live',
                                     cookies=cookies, result_transform='x_transform', timeout=20)
+
+
+def search_replies(handle, before):
+    return search_x(f'to:{handle} -from:{handle} filter:replies', before)
+
+
+def pause_between_pages():
+    time.sleep(random.uniform(*PAUSE))
 
 
 def read_rows(path):
@@ -69,7 +89,7 @@ def read_rows(path):
         return list(csv.DictReader(file))
 
 
-def collect(handles, total, path, search=search_x, pause=lambda: time.sleep(random.uniform(*PAUSE))):
+def collect(handles, total, path, search=search_replies, pause=pause_between_pages):
     """Adds replies to the CSV, one page per account in turn, until it holds `total` rows or none are left."""
     rows = read_rows(path)
     seen = {row['comment_id'] for row in rows}

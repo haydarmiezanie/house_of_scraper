@@ -1,0 +1,16 @@
+# The official YouTube Data API. It needs a free API key in headers/youtube_headers.json:
+# console.cloud.google.com > enable "YouTube Data API v3" > Credentials > Create credentials > API key.
+youtube:
+  library: requests
+  search:
+    url: 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=50&regionCode=ID&relevanceLanguage=id'
+    request_type: 'get'
+    insert_headers: True
+    insert_params: True
+    result_transform: True
+  videos:
+    url: 'https://www.googleapis.com/youtube/v3/videos?part=snippet'
+    request_type: 'get'
+    insert_headers: True
+    insert_params: True
+    result_transform: True
